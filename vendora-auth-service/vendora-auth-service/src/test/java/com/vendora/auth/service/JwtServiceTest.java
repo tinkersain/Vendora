@@ -3,11 +3,17 @@ package com.vendora.auth.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: JWT CRYPTOGRAPHIC SERVICE
+ * ============================================================================
+ * Tests token generation, HMAC-SHA256 signature verification, and claim extraction.
+ * ============================================================================
+ */
 class JwtServiceTest {
 
     private JwtService jwtService;

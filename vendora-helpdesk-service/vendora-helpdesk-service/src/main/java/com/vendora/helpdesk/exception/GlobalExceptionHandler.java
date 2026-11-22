@@ -14,21 +14,45 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * ============================================================================
+ * GLOBAL EXCEPTION HANDLER (@RestControllerAdvice)
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Centralized exception interceptor for the Helpdesk Service controllers.
+ * Intercepts thrown exceptions, logs diagnostic details, and produces uniform
+ * ErrorResponse JSON bodies.
+ *
+ * HANDLED EXCEPTIONS:
+ * 1. ResponseStatusException: Explicit business logic errors (401, 403, 404, 400).
+ * 2. MethodArgumentNotValidException: Jakarta Bean Validation errors on DTOs.
+ * 3. IllegalArgumentException: Illegal runtime values.
+ * 4. Exception (fallback): Any uncaught unexpected server errors (500).
+ * ============================================================================
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /**
+     * Handles Spring Web ResponseStatusException (thrown by services for 404, 403, 400, etc.).
+     */
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatus(
             ResponseStatusException ex, HttpServletRequest request) {
 
+        // Resolve status code to standard HTTP status phrase
         HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
         String errorName = status != null ? status.getReasonPhrase() : "Error";
 
+        // Log warning for diagnostic traceability
         logger.warn("ResponseStatusException on {}: status={}, reason={}",
                 request.getRequestURI(), ex.getStatusCode(), ex.getReason());
 
+        // Construct standard error payload
         ErrorResponse response = new ErrorResponse(
                 LocalDateTime.now(),
                 ex.getStatusCode().value(),
@@ -40,10 +64,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ex.getStatusCode()).body(response);
     }
 
+    /**
+     * Handles @Valid bean validation failures when request payload violates constraints.
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationErrors(
             MethodArgumentNotValidException ex, HttpServletRequest request) {
 
+        // Collect all field validation errors into a comma-separated readable string
         String combinedErrors = ex.getBindingResult().getFieldErrors().stream()
                 .map(field -> field.getField() + ": " + field.getDefaultMessage())
                 .collect(Collectors.joining(", "));
@@ -61,6 +89,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(response);
     }
 
+    /**
+     * Handles invalid argument exceptions thrown during processing.
+     */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(
             IllegalArgumentException ex, HttpServletRequest request) {
@@ -78,6 +109,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(response);
     }
 
+    /**
+     * Catches any unhandled exceptions to prevent stack trace leaks to API clients.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneralException(
             Exception ex, HttpServletRequest request) {

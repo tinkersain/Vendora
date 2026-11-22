@@ -17,6 +17,21 @@ import com.vendora.user.entity.Role;
 import com.vendora.user.entity.User;
 import com.vendora.user.repository.UserRepository;
 
+/**
+ * ============================================================================
+ * USER BUSINESS LOGIC SERVICE
+ * ============================================================================
+ * Coordinates user registration, duplicate validations, profile queries and updates,
+ * password hashing with BCrypt, and account status/role administration.
+ *
+ * Concepts for Beginners:
+ * - Duplicate Detection: Rejects registration if email or campus registration number
+ *   already exists in MySQL, returning HTTP 409 CONFLICT.
+ * - Password Security: Always encodes raw passwords through BCrypt before persisting;
+ *   plaintext passwords are never saved or returned in responses.
+ * - Defensive Normalization: Emails and registration numbers are trimmed and case-normalized.
+ * ============================================================================
+ */
 @Service
 public class UserService {
 
@@ -29,17 +44,24 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // 1. Register a new user
+    /**
+     * 1. Register a new user in the platform.
+     *
+     * @param request Validated user registration request
+     * @return UserResponse DTO
+     */
     @Transactional
     public UserResponse registerUser(UserRegistrationRequest request) {
 
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
 
+        // Check if email already taken
         if (userRepository.existsByEmail(email)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Email is already registered");
         }
 
+        // Validate and normalize optional campus registration number
         String registrationNumber = null;
         if (request.getRegistrationNumber() != null && !request.getRegistrationNumber().isBlank()) {
             registrationNumber = request.getRegistrationNumber().trim().toUpperCase(Locale.ROOT);
@@ -56,10 +78,10 @@ public class UserService {
         user.setPhone(request.getPhone() != null ? request.getPhone().trim() : null);
         user.setRegistrationNumber(registrationNumber);
 
-        // Never store plain-text passwords
+        // Hash plaintext password using BCrypt
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
 
-        // Public registration defaults to student account
+        // Public registration defaults to student account and ACTIVE status
         user.setRole(Role.STUDENT);
         user.setAccountStatus(AccountStatus.ACTIVE);
 
@@ -68,7 +90,12 @@ public class UserService {
         return mapToUserResponse(savedUser);
     }
 
-    // 2. Retrieve user by ID
+    /**
+     * 2. Retrieve user profile by database ID.
+     *
+     * @param userId User primary key
+     * @return UserResponse DTO
+     */
     @Transactional(readOnly = true)
     public UserResponse getUserById(Long userId) {
         User user = userRepository.findById(userId)
@@ -78,7 +105,13 @@ public class UserService {
         return mapToUserResponse(user);
     }
 
-    // 3. Update user profile
+    /**
+     * 3. Update user profile information (Full Name, Phone).
+     *
+     * @param userId User primary key
+     * @param request Update payload
+     * @return Updated UserResponse DTO
+     */
     @Transactional
     public UserResponse updateUserProfile(Long userId, UserProfileUpdateRequest request) {
         User user = userRepository.findById(userId)
@@ -96,7 +129,13 @@ public class UserService {
         return mapToUserResponse(updatedUser);
     }
 
-    // 4. Admin update account status (ACTIVE, SUSPENDED, DELETED)
+    /**
+     * 4. Admin update account status (ACTIVE, SUSPENDED, INACTIVE).
+     *
+     * @param userId User primary key
+     * @param status New AccountStatus
+     * @return Updated UserResponse DTO
+     */
     @Transactional
     public UserResponse updateAccountStatus(Long userId, AccountStatus status) {
         User user = userRepository.findById(userId)
@@ -107,7 +146,13 @@ public class UserService {
         return mapToUserResponse(userRepository.save(user));
     }
 
-    // 5. Update user role (e.g. STUDENT, FACULTY, ADMIN, APP_REPRESENTATIVE)
+    /**
+     * 5. Update user role (e.g. STUDENT, FACULTY, ADMIN, APP_REPRESENTATIVE).
+     *
+     * @param userId User primary key
+     * @param role Target role
+     * @return Updated UserResponse DTO
+     */
     @Transactional
     public UserResponse updateUserRole(Long userId, Role role) {
         User user = userRepository.findById(userId)
@@ -118,7 +163,12 @@ public class UserService {
         return mapToUserResponse(userRepository.save(user));
     }
 
-    // 6. Retrieve authentication details for Auth Service
+    /**
+     * 6. Retrieve authentication details for Auth Service login verification.
+     *
+     * @param email User email
+     * @return AuthUserDetailsResponse DTO
+     */
     @Transactional(readOnly = true)
     public AuthUserDetailsResponse getAuthUserDetails(String email) {
 
@@ -137,7 +187,9 @@ public class UserService {
         );
     }
 
-    // Helper: Convert Entity into public Response DTO
+    /**
+     * Helper: Converts User entity to public-safe UserResponse DTO.
+     */
     public UserResponse mapToUserResponse(User user) {
         return new UserResponse(
                 user.getId(),

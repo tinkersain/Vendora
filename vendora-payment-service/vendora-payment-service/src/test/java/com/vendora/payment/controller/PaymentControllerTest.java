@@ -27,6 +27,13 @@ import com.vendora.payment.entity.PaymentMethod;
 import com.vendora.payment.entity.PaymentStatus;
 import com.vendora.payment.service.PaymentService;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: PAYMENT REST CONTROLLER
+ * ============================================================================
+ * Tests all controller endpoints, headers, RBAC security checks, and error responses.
+ * ============================================================================
+ */
 @ExtendWith(MockitoExtension.class)
 class PaymentControllerTest {
 
@@ -70,6 +77,42 @@ class PaymentControllerTest {
     }
 
     @Test
+    @DisplayName("createPayment - Success when buyerId is inside request body without header")
+    void testCreatePayment_SuccessBodyBuyerId() {
+        PaymentRequest request = new PaymentRequest();
+        request.setBuyerId(10L);
+        request.setSellerId(20L);
+        request.setAmount(BigDecimal.valueOf(500.00));
+        request.setPaymentMethod(PaymentMethod.UPI);
+
+        when(paymentService.createPayment(any(PaymentRequest.class))).thenReturn(sampleResponse);
+
+        // headerBuyerId is null, idempotencyKeyHeader is blank
+        ResponseEntity<PaymentResponse> response = paymentController.createPayment(null, "  ", request);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertNotNull(response.getBody());
+    }
+
+    @Test
+    @DisplayName("createPayment - Keeps pre-existing idempotencyKey in request body if present")
+    void testCreatePayment_KeepExistingIdempotencyKey() {
+        PaymentRequest request = new PaymentRequest();
+        request.setBuyerId(10L);
+        request.setSellerId(20L);
+        request.setAmount(BigDecimal.valueOf(500.00));
+        request.setPaymentMethod(PaymentMethod.UPI);
+        request.setIdempotencyKey("BODY-KEY-99");
+
+        when(paymentService.createPayment(any(PaymentRequest.class))).thenReturn(sampleResponse);
+
+        ResponseEntity<PaymentResponse> response = paymentController.createPayment(10L, "HEADER-KEY-11", request);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals("BODY-KEY-99", request.getIdempotencyKey());
+    }
+
+    @Test
     @DisplayName("createPayment - Throws 401 Unauthorized when buyerId is null")
     void testCreatePayment_Unauthorized() {
         PaymentRequest request = new PaymentRequest();
@@ -104,6 +147,13 @@ class PaymentControllerTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(1, response.getBody().size());
+    }
+
+    @Test
+    @DisplayName("getMyReceivedPayments - Throws 401 when user is null")
+    void testGetMyReceivedPayments_Unauthorized() {
+        assertThrows(ResponseStatusException.class,
+                () -> paymentController.getMyReceivedPayments(null));
     }
 
     @Test
@@ -157,10 +207,30 @@ class PaymentControllerTest {
     }
 
     @Test
+    @DisplayName("getPaymentsByBuyer - Admin permitted for any buyer")
+    void testGetPaymentsByBuyer_AdminPermitted() {
+        when(paymentService.getPaymentsByBuyer(10L)).thenReturn(Collections.singletonList(sampleResponse));
+
+        ResponseEntity<List<PaymentResponse>> response = paymentController.getPaymentsByBuyer(10L, 99L, "ADMIN");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
     @DisplayName("getPaymentsByBuyer - Other user forbidden")
     void testGetPaymentsByBuyer_Forbidden() {
         assertThrows(ResponseStatusException.class,
                 () -> paymentController.getPaymentsByBuyer(10L, 99L, "STUDENT"));
+    }
+
+    @Test
+    @DisplayName("getPaymentsByBuyer - currentUserId null permitted without token filter")
+    void testGetPaymentsByBuyer_NullCurrentUser() {
+        when(paymentService.getPaymentsByBuyer(10L)).thenReturn(Collections.singletonList(sampleResponse));
+
+        ResponseEntity<List<PaymentResponse>> response = paymentController.getPaymentsByBuyer(10L, null, "STUDENT");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
     }
 
     @Test
@@ -174,10 +244,30 @@ class PaymentControllerTest {
     }
 
     @Test
+    @DisplayName("getPaymentsBySeller - Admin permitted for any seller")
+    void testGetPaymentsBySeller_AdminPermitted() {
+        when(paymentService.getPaymentsBySeller(20L)).thenReturn(Collections.singletonList(sampleResponse));
+
+        ResponseEntity<List<PaymentResponse>> response = paymentController.getPaymentsBySeller(20L, 99L, "ADMIN");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+    }
+
+    @Test
     @DisplayName("getPaymentsBySeller - Other user forbidden")
     void testGetPaymentsBySeller_Forbidden() {
         assertThrows(ResponseStatusException.class,
                 () -> paymentController.getPaymentsBySeller(20L, 99L, "STUDENT"));
+    }
+
+    @Test
+    @DisplayName("getPaymentsBySeller - currentUserId null permitted without token filter")
+    void testGetPaymentsBySeller_NullCurrentUser() {
+        when(paymentService.getPaymentsBySeller(20L)).thenReturn(Collections.singletonList(sampleResponse));
+
+        ResponseEntity<List<PaymentResponse>> response = paymentController.getPaymentsBySeller(20L, null, "STUDENT");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
     }
 
     @Test

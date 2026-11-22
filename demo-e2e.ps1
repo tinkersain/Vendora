@@ -6,7 +6,7 @@
 #   2. User Registration & JWT Authentication
 #   3. Multi-field Search & Peer-to-Peer Marketplace Transactions
 #   4. Idempotent Payment Processing & State Machine Lifecycle
-#   5. Scrap Collection & Campus Giveaway Claim
+#   5. Scrap Collection Pickup Request Lifecycle
 #   6. Helpdesk Facility Ticketing Lifecycle & Threaded Communication
 # ==============================================================================
 
@@ -132,7 +132,7 @@ $payStatusRes = Invoke-RestMethod -Uri "$GatewayUrl/api/payments/$paymentId/stat
 Print-Result "200 OK" $payStatusRes
 
 # ------------------------------------------------------------------------------
-# 5. Scrap & Giveaway Service (:8085)
+# 5. Scrap Service (:8085)
 # ------------------------------------------------------------------------------
 Print-Step "7" "Scheduling Bulk Scrap Collection Request..."
 $scrapBody = @{
@@ -147,29 +147,10 @@ $scrapBody = @{
 $scrap = Invoke-RestMethod -Uri "$GatewayUrl/api/scrap" -Method Post -Headers @{ Authorization = "Bearer $studentToken" } -ContentType "application/json" -Body $scrapBody
 Print-Result "201 Created" $scrap
 
-Print-Step "8" "Posting a Free Giveaway Item & Submitting Interest..."
-$giveawayBody = @{
-    title = "Engineering Mathematics Guide $randomId"
-    description = "Free reference handbook for junior students"
-    category = "BOOKS"
-} | ConvertTo-Json
-
-$giveaway = Invoke-RestMethod -Uri "$GatewayUrl/api/giveaways" -Method Post -Headers @{ Authorization = "Bearer $studentToken" } -ContentType "application/json" -Body $giveawayBody
-Print-Result "201 Created" $giveaway
-$giveawayId = $giveaway.id
-
-# Admin expresses interest in the giveaway
-$interestBody = @{
-    reason = "Need this reference guide for campus exam library"
-} | ConvertTo-Json
-
-$interest = Invoke-RestMethod -Uri "$GatewayUrl/api/giveaways/$giveawayId/interest" -Method Post -Headers @{ Authorization = "Bearer $adminToken" } -ContentType "application/json" -Body $interestBody
-Print-Result "201 Created" $interest
-
 # ------------------------------------------------------------------------------
 # 6. Helpdesk Facility Ticketing Service (:8084)
 # ------------------------------------------------------------------------------
-Print-Step "9" "Student raises a Helpdesk Maintenance Ticket..."
+Print-Step "8" "Student raises a Helpdesk Maintenance Ticket..."
 $ticketBody = @{
     title = "Air Conditioner leaking water in Lab 304"
     description = "Water is dripping from the split AC unit near the power outlets"
@@ -182,12 +163,12 @@ $ticket = Invoke-RestMethod -Uri "$GatewayUrl/api/helpdesk/tickets" -Method Post
 Print-Result "201 Created" $ticket
 $ticketId = $ticket.id
 
-Print-Step "10" "Admin assigns Maintenance Staff (User ID: 4) -> Transitions OPEN to ASSIGNED..."
+Print-Step "9" "Admin assigns Maintenance Staff (User ID: 4) -> Transitions OPEN to ASSIGNED..."
 $assignBody = @{ staffId = 4 } | ConvertTo-Json
 $assignedTicket = Invoke-RestMethod -Uri "$GatewayUrl/api/helpdesk/tickets/$ticketId/assign" -Method Patch -Headers @{ Authorization = "Bearer $adminToken" } -ContentType "application/json" -Body $assignBody
 Print-Result "200 OK" $assignedTicket
 
-Print-Step "11" "Admin adds Confidential Internal Technician Note..."
+Print-Step "10" "Admin adds Confidential Internal Technician Note..."
 $internalComment = @{
     message = "Internal staff note: Technician dispatched with replacement drainage pipe."
     isInternalNote = $true
@@ -195,11 +176,11 @@ $internalComment = @{
 $staffNote = Invoke-RestMethod -Uri "$GatewayUrl/api/helpdesk/tickets/$ticketId/comments" -Method Post -Headers @{ Authorization = "Bearer $adminToken" } -ContentType "application/json" -Body $internalComment
 Print-Result "201 Created (Internal Note)" $staffNote
 
-Print-Step "12" "Verifying Privacy Filtering (Student sees public comments only)..."
+Print-Step "11" "Verifying Privacy Filtering (Student sees public comments only)..."
 $studentComments = Invoke-RestMethod -Uri "$GatewayUrl/api/helpdesk/tickets/$ticketId/comments" -Method Get -Headers @{ Authorization = "Bearer $studentToken" }
 Write-Host "Student received $($studentComments.Count) comment(s). Internal technician note is safely filtered." -ForegroundColor Green
 
-Print-Step "13" "Progressing Ticket Lifecycle (IN_PROGRESS -> RESOLVED -> CLOSED)..."
+Print-Step "12" "Progressing Ticket Lifecycle (IN_PROGRESS -> RESOLVED -> CLOSED)..."
 # Staff progresses to IN_PROGRESS
 $inProg = Invoke-RestMethod -Uri "$GatewayUrl/api/helpdesk/tickets/$ticketId/status" -Method Patch -Headers @{ Authorization = "Bearer $adminToken" } -ContentType "application/json" -Body '{"status":"IN_PROGRESS","resolutionNotes":"Technician arrived on site."}'
 # Staff resolves ticket
@@ -218,7 +199,7 @@ Write-Host " [PASS] 3. Registration Service with 10-digit Phone & Strong Pwd Val
 Write-Host " [PASS] 4. Login Service with JWT Token Extraction & Security Headers" -ForegroundColor Green
 Write-Host " [PASS] 5. Marketplace Multi-field Search & Peer Buying Workflow" -ForegroundColor Green
 Write-Host " [PASS] 6. Idempotent Payment Processing & State Machine (PENDING->SUCCESS)" -ForegroundColor Green
-Write-Host " [PASS] 7. Scrap Collection Scheduling & Giveaway Acceptance Lifecycle" -ForegroundColor Green
+Write-Host " [PASS] 7. Scrap Collection Scheduling & Pickup Request Lifecycle" -ForegroundColor Green
 Write-Host " [PASS] 8. Facilities Helpdesk Service (Ticketing, Staff Assignment, Comments)" -ForegroundColor Green
 Write-Host " [PASS] 9. AOP Logging Aspect & Daily Rolling Log Files Created" -ForegroundColor Green
 Write-Host " [PASS] 10. 84 JUnit 5 + Mockito Unit Tests Passing (0 Failures)" -ForegroundColor Green

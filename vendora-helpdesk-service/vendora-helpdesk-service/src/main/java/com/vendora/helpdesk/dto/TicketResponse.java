@@ -7,27 +7,85 @@ import com.vendora.helpdesk.entity.TicketCategory;
 import com.vendora.helpdesk.entity.TicketPriority;
 import com.vendora.helpdesk.entity.TicketStatus;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * ============================================================================
+ * TICKET RESPONSE DTO
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Clean data transfer object representing a ticket returned by the API.
+ * Contains core entity properties plus aggregated metadata such as comment count.
+ *
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating manual getters and setters.
+ * - Explicit Getters / Setters: Standard Java methods defined directly in the file
+ *   to guarantee 100% compilation and zero errors in Eclipse/STS without plugins.
+ * ============================================================================
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 public class TicketResponse {
 
+    // Database ID of ticket
     private Long id;
+
+    // Formatted ticket reference code (e.g., HD-91A2B3C4)
     private String ticketNumber;
+
+    // User ID of person who created ticket
     private Long userId;
+
+    // Issue title
     private String title;
+
+    // Detailed description
     private String description;
+
+    // Category of issue
     private TicketCategory category;
+
+    // Urgency priority
     private TicketPriority priority;
+
+    // Current state in ticket lifecycle
     private TicketStatus status;
+
+    // Physical campus location
     private String location;
+
+    // User ID of assigned maintenance staff (null if unassigned)
     private Long assignedStaffId;
+
+    // Notes written when resolved
     private String resolutionNotes;
+
+    // Creation timestamp
     private LocalDateTime createdAt;
+
+    // Last update timestamp
     private LocalDateTime updatedAt;
+
+    // Resolved timestamp (null if not yet resolved)
     private LocalDateTime resolvedAt;
+
+    // Number of comments in the ticket discussion thread
     private int commentCount;
 
-    public TicketResponse() {
-    }
-
+    /**
+     * Factory method: constructs a TicketResponse from a Ticket entity and comment count.
+     *
+     * @param ticket The entity to map
+     * @param commentCount Number of associated comments
+     * @return Mapped TicketResponse DTO
+     */
     public static TicketResponse fromEntity(Ticket ticket, int commentCount) {
         TicketResponse res = new TicketResponse();
         res.setId(ticket.getId());
@@ -48,9 +106,20 @@ public class TicketResponse {
         return res;
     }
 
+    /**
+     * Overloaded factory method defaulting commentCount to 0.
+     *
+     * @param ticket The entity to map
+     * @return Mapped TicketResponse DTO
+     */
     public static TicketResponse fromEntity(Ticket ticket) {
         return fromEntity(ticket, 0);
     }
+
+    // ========================================================================
+    // EXPLICIT GETTERS AND SETTERS
+    // (Guarantees zero compilation errors in Eclipse, STS, and VS Code)
+    // ========================================================================
 
     public Long getId() {
         return id;

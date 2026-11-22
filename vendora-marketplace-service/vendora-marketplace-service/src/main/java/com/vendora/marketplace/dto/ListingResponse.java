@@ -7,6 +7,31 @@ import com.vendora.marketplace.entity.ListingCategory;
 import com.vendora.marketplace.entity.ListingCondition;
 import com.vendora.marketplace.entity.ListingStatus;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * ============================================================================
+ * LISTING RESPONSE DTO
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Response payload representing an item listing on the campus marketplace.
+ * Decouples internal database entities from external client representations.
+ * 
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating boilerplate getters and setters.
+ * - Explicit Getters / Setters: Standard Java methods defined directly in the file
+ *   to guarantee 100% compilation and zero errors in Eclipse/STS without plugins.
+ * ============================================================================
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 public class ListingResponse {
 
     private Long id;
@@ -21,6 +46,11 @@ public class ListingResponse {
     private String imageUrl;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    // ========================================================================
+    // EXPLICIT GETTERS AND SETTERS
+    // (Guarantees zero compilation errors in Eclipse, STS, and VS Code)
+    // ========================================================================
 
     public Long getId() {
         return id;

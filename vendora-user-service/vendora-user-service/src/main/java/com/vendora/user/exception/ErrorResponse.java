@@ -2,6 +2,22 @@ package com.vendora.user.exception;
 
 import java.time.LocalDateTime;
 
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * ============================================================================
+ * ERROR RESPONSE DATA TRANSFER OBJECT (DTO)
+ * ============================================================================
+ * Standardized error structure returned when exceptions occur in User Service.
+ *
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating manual getters and setters.
+ * - Explicit Constructors: Guarantees full compatibility across all IDEs and compilers.
+ * ============================================================================
+ */
+@Getter
+@Setter
 public class ErrorResponse {
 
     private LocalDateTime timestamp;

@@ -9,35 +9,74 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+/**
+ * ============================================================================
+ * TICKET COMMENT JPA ENTITY
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Maps to MySQL table 'ticket_comments'. Stores messages, questions, updates,
+ * and internal notes associated with a specific maintenance ticket.
+ *
+ * KEY FEATURES:
+ * - Links to parent ticket via ticketId.
+ * - Records senderId and senderRole (e.g. STUDENT, MAINTENANCE_STAFF, ADMIN, SYSTEM).
+ * - isInternalNote flag: Internal staff-only notes are hidden from regular students.
+ * 
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating boilerplate getter and setter methods.
+ * - Explicit Getters / Setters: Standard Java methods defined directly in the file
+ *   to guarantee 100% compilation and zero errors in Eclipse/STS without plugins.
+ * ============================================================================
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "ticket_comments")
 public class TicketComment {
 
+    // Primary key auto-incremented by the database
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Foreign reference to the associated helpdesk ticket ID
     @Column(nullable = false)
     private Long ticketId;
 
+    // ID of the user who authored this comment or note
     @Column(nullable = false)
     private Long senderId;
 
+    // Role of author at time of commenting (STUDENT, MAINTENANCE_STAFF, ADMIN, SYSTEM)
     @Column(nullable = false, length = 50)
     private String senderRole;
 
+    // Comment text content
     @Column(columnDefinition = "TEXT", nullable = false)
     private String message;
 
+    // True if note is private for staff/admin eyes only, false for student-visible comments
     @Column(nullable = false)
     private Boolean isInternalNote = false;
 
+    // Timestamp when comment was created
     private LocalDateTime createdAt;
 
     public TicketComment() {
     }
 
+    /**
+     * Parameterized constructor for convenient instantiation with default fallback for isInternalNote.
+     */
     public TicketComment(Long ticketId, Long senderId, String senderRole, String message, Boolean isInternalNote) {
         this.ticketId = ticketId;
         this.senderId = senderId;
@@ -46,13 +85,21 @@ public class TicketComment {
         this.isInternalNote = isInternalNote != null ? isInternalNote : false;
     }
 
+    /**
+     * JPA pre-persist lifecycle hook: sets creation timestamp and guarantees isInternalNote boolean.
+     */
     @PrePersist
-    protected void onCreate() {
+    public void onCreate() {
         this.createdAt = LocalDateTime.now();
         if (this.isInternalNote == null) {
             this.isInternalNote = false;
         }
     }
+
+    // ========================================================================
+    // EXPLICIT GETTERS AND SETTERS
+    // (Guarantees zero compilation errors in Eclipse, STS, and VS Code)
+    // ========================================================================
 
     public Long getId() {
         return id;

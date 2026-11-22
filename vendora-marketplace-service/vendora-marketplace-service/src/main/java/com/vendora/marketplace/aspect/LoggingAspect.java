@@ -13,19 +13,44 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * AOP Aspect for centralized logging across Marketplace Service controller and service layers,
- * tracking listing operations, execution duration, and exceptions with SLF4J.
+ * ============================================================================
+ * LOGGING ASPECT (ASPECT-ORIENTED PROGRAMMING - AOP)
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Centralizes cross-cutting concerns (method timing, argument logging, and
+ * exception capture) across all controller and service components in the
+ * Marketplace Service.
+ *
+ * HOW IT WORKS:
+ * - Around advice measures method latency in milliseconds.
+ * - AfterThrowing advice captures and logs unhandled exceptions.
+ * ============================================================================
  */
 @Aspect
 @Component
 public class LoggingAspect {
 
+    // SLF4J logger instance
     private static final Logger logger = LoggerFactory.getLogger(LoggingAspect.class);
 
+    /**
+     * Pointcut definition: Matches any method in controller or service packages
+     * under com.vendora.marketplace.
+     */
     @Pointcut("within(com.vendora.marketplace.controller..*) || within(com.vendora.marketplace.service..*)")
     public void applicationPackagePointcut() {
+        // Pointcut signature - empty body as required by AspectJ
     }
 
+    /**
+     * Around advice: Times execution and logs method parameters and duration.
+     *
+     * @param joinPoint Proceeding join point representing intercepted method
+     * @return Result of the method execution
+     * @throws Throwable Re-throws any exception encountered
+     */
     @Around("applicationPackagePointcut()")
     public Object logAround(ProceedingJoinPoint joinPoint) throws Throwable {
         String className = joinPoint.getSignature().getDeclaringTypeName();
@@ -49,6 +74,12 @@ public class LoggingAspect {
         }
     }
 
+    /**
+     * AfterThrowing advice: Captures unhandled exceptions for logging.
+     *
+     * @param joinPoint Location where error occurred
+     * @param e Exception thrown
+     */
     @AfterThrowing(pointcut = "applicationPackagePointcut()", throwing = "e")
     public void logAfterThrowing(JoinPoint joinPoint, Throwable e) {
         String className = joinPoint.getSignature().getDeclaringTypeName();

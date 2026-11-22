@@ -13,8 +13,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * AOP Aspect for centralized logging across Auth Service controller and service layers,
- * tracking authentication entry, execution duration, and exceptions with SLF4J.
+ * ============================================================================
+ * LOGGING ASPECT (ASPECT-ORIENTED PROGRAMMING)
+ * ============================================================================
+ * Centralized logging aspect for the Authentication microservice.
+ * Logs method entries, execution time in milliseconds, arguments, and uncaught exceptions.
+ *
+ * Concepts for Beginners:
+ * - AOP (Aspect-Oriented Programming): Separates cross-cutting concerns (logging, metrics)
+ *   from business logic so controllers and services stay clean and readable.
+ * - Pointcut: An expression identifying target methods across classes and packages.
+ * - @Around Advice: Wraps target method calls, measuring execution time in milliseconds.
+ * - @AfterThrowing Advice: Automatically catches and logs errors when methods throw exceptions.
+ * ============================================================================
  */
 @Aspect
 @Component
@@ -22,33 +33,54 @@ public class LoggingAspect {
 
     private static final Logger logger = LoggerFactory.getLogger(LoggingAspect.class);
 
+    /**
+     * Pointcut selecting all methods in controller and service packages.
+     */
     @Pointcut("within(com.vendora.auth.controller..*) || within(com.vendora.auth.service..*)")
     public void applicationPackagePointcut() {
+        // Pointcut signature method; body is empty by design
     }
 
+    /**
+     * Surrounds method execution to log execution time and argument signatures.
+     *
+     * @param joinPoint ProceedingJoinPoint allowing invocation of the target method
+     * @return Result of the method execution
+     * @throws Throwable Re-throws any exception encountered during execution
+     */
     @Around("applicationPackagePointcut()")
     public Object logAround(ProceedingJoinPoint joinPoint) throws Throwable {
         String className = joinPoint.getSignature().getDeclaringTypeName();
         String methodName = joinPoint.getSignature().getName();
         Object[] args = joinPoint.getArgs();
 
+        // Log input arguments if debug level is active
         if (logger.isDebugEnabled()) {
             logger.debug("[ENTER] {}.{}() with argument[s] = {}", className, methodName, Arrays.toString(args));
         }
 
         long start = System.currentTimeMillis();
         try {
+            // Proceed with the actual target method execution
             Object result = joinPoint.proceed();
             long elapsedTime = System.currentTimeMillis() - start;
 
+            // Log successful completion and performance metric
             logger.info("[SUCCESS] {}.{}() executed in {} ms", className, methodName, elapsedTime);
             return result;
         } catch (IllegalArgumentException e) {
+            // Log illegal argument errors specifically
             logger.error("[ILLEGAL ARG] Illegal argument in {}.{}(): {}", className, methodName, Arrays.toString(args));
             throw e;
         }
     }
 
+    /**
+     * Logs exceptions thrown by any controller or service method.
+     *
+     * @param joinPoint Intercepted method location
+     * @param e Thrown exception
+     */
     @AfterThrowing(pointcut = "applicationPackagePointcut()", throwing = "e")
     public void logAfterThrowing(JoinPoint joinPoint, Throwable e) {
         String className = joinPoint.getSignature().getDeclaringTypeName();

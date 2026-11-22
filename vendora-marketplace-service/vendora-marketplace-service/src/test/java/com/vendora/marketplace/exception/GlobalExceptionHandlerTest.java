@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -19,6 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Unit tests for GlobalExceptionHandler and ErrorResponse in Marketplace Service.
+ */
 class GlobalExceptionHandlerTest {
 
     private GlobalExceptionHandler exceptionHandler;
@@ -32,7 +36,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("handleResponseStatus - returns correct error response")
+    @DisplayName("handleResponseStatus - returns correct error response with reason")
     void testHandleResponseStatus() {
         ResponseStatusException ex = new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
         ResponseEntity<ErrorResponse> response = exceptionHandler.handleResponseStatus(ex, request);
@@ -42,6 +46,25 @@ class GlobalExceptionHandlerTest {
         assertEquals(404, response.getBody().getStatus());
         assertEquals("Listing not found", response.getBody().getMessage());
         assertEquals("/api/listings/test", response.getBody().getPath());
+    }
+
+    @Test
+    @DisplayName("handleResponseStatus - handles null reason fallback and non-standard status")
+    void testHandleResponseStatus_NullReasonAndUnknownStatus() {
+        // Null reason branch: ex.getReason() == null
+        ResponseStatusException exNullReason = new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        ResponseEntity<ErrorResponse> response1 = exceptionHandler.handleResponseStatus(exNullReason, request);
+        assertNotNull(response1.getBody());
+        assertEquals(400, response1.getBody().getStatus());
+
+        // Unknown status code branch: status == null -> "Error"
+        ResponseStatusException exUnknownStatus = mock(ResponseStatusException.class);
+        when(exUnknownStatus.getStatusCode()).thenReturn(HttpStatusCode.valueOf(999));
+        when(exUnknownStatus.getReason()).thenReturn("Custom error");
+        ResponseEntity<ErrorResponse> response2 = exceptionHandler.handleResponseStatus(exUnknownStatus, request);
+        assertNotNull(response2.getBody());
+        assertEquals("Error", response2.getBody().getError());
+        assertEquals("Custom error", response2.getBody().getMessage());
     }
 
     @Test
@@ -72,13 +95,23 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("handleGeneralException - returns 500 Internal Server Error")
+    @DisplayName("handleGeneralException - returns 500 Internal Server Error with message")
     void testHandleGeneralException() {
         Exception ex = new RuntimeException("Unexpected error");
         ResponseEntity<ErrorResponse> response = exceptionHandler.handleGeneralException(ex, request);
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertEquals("Unexpected error", response.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("handleGeneralException - returns 500 when exception message is null")
+    void testHandleGeneralException_NullMessage() {
+        Exception ex = new RuntimeException((String) null);
+        ResponseEntity<ErrorResponse> response = exceptionHandler.handleGeneralException(ex, request);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertEquals("An unexpected server error occurred", response.getBody().getMessage());
     }
 
     @Test
@@ -96,5 +129,8 @@ class GlobalExceptionHandlerTest {
         assertEquals("Item not found", res.getMessage());
         assertEquals("/new-path", res.getPath());
         assertNotNull(res.getTimestamp());
+
+        ErrorResponse defaultRes = new ErrorResponse();
+        assertNotNull(defaultRes);
     }
 }

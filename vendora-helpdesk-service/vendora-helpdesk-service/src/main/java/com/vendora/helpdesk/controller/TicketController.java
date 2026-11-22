@@ -29,6 +29,22 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
+/**
+ * ============================================================================
+ * HELPDESK TICKET REST CONTROLLER
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Exposes RESTful HTTP endpoints under `/api/helpdesk/tickets` for campus
+ * facility maintenance requests, technician assignment, status tracking,
+ * and discussion comments.
+ *
+ * AUTHENTICATION & HEADERS:
+ * - Reads `X-User-Id` and `X-User-Role` injected by the Vendora API Gateway
+ *   after validating the client's JWT token.
+ * ============================================================================
+ */
 @RestController
 @RequestMapping("/api/helpdesk/tickets")
 @Tag(name = "Helpdesk Ticket Controller", description = "Campus facility and maintenance ticketing system")
@@ -36,10 +52,19 @@ public class TicketController {
 
     private final TicketService ticketService;
 
+    // Constructor injection of service dependency
     public TicketController(TicketService ticketService) {
         this.ticketService = ticketService;
     }
 
+    /**
+     * POST /api/helpdesk/tickets
+     * Submits a new maintenance issue (electrical, plumbing, wifi, lab gear, etc.).
+     *
+     * @param request Validated ticket creation DTO
+     * @param currentUserId Injected user ID from gateway header
+     * @return 201 CREATED with the newly created ticket response
+     */
     @PostMapping
     @Operation(summary = "Create a new helpdesk ticket", description = "Student or staff submits an issue for lab, electrical, wifi, etc.")
     public ResponseEntity<TicketResponse> createTicket(
@@ -50,6 +75,13 @@ public class TicketController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    /**
+     * GET /api/helpdesk/tickets/my
+     * Retrieves all tickets created by the logged-in student or faculty member.
+     *
+     * @param currentUserId Injected user ID from gateway header
+     * @return 200 OK with list of user's tickets
+     */
     @GetMapping("/my")
     @Operation(summary = "Get all tickets submitted by the logged-in user", description = "Returns active and past tickets raised by current user")
     public ResponseEntity<List<TicketResponse>> getMyTickets(
@@ -59,6 +91,16 @@ public class TicketController {
         return ResponseEntity.ok(responses);
     }
 
+    /**
+     * GET /api/helpdesk/tickets
+     * Administrative endpoint to list and filter all campus tickets (staff/admin only).
+     *
+     * @param status Optional filter by lifecycle status
+     * @param category Optional filter by domain category
+     * @param staffId Optional filter by assigned technician ID
+     * @param role Injected user role from gateway header
+     * @return 200 OK with list of matching tickets
+     */
     @GetMapping
     @Operation(summary = "Get all tickets with optional filtering", description = "Staff or Admin access only. Filter by status, category, or staff ID")
     public ResponseEntity<List<TicketResponse>> getAllTickets(
@@ -71,6 +113,15 @@ public class TicketController {
         return ResponseEntity.ok(responses);
     }
 
+    /**
+     * GET /api/helpdesk/tickets/{id}
+     * Retrieves full ticket details for a specific ticket.
+     *
+     * @param id Ticket database primary key
+     * @param currentUserId Injected user ID
+     * @param role Injected user role
+     * @return 200 OK with ticket details
+     */
     @GetMapping("/{id}")
     @Operation(summary = "Get details of a specific ticket by ID", description = "Accessible by ticket owner, assigned staff, or Admin")
     public ResponseEntity<TicketResponse> getTicketById(
@@ -82,6 +133,16 @@ public class TicketController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * PATCH /api/helpdesk/tickets/{id}/assign
+     * Allocates a maintenance technician to handle the ticket.
+     *
+     * @param id Ticket database primary key
+     * @param request Validated assignment DTO containing staff user ID
+     * @param currentUserId Injected user ID of assigner
+     * @param role Injected user role
+     * @return 200 OK with updated ticket details
+     */
     @PatchMapping("/{id}/assign")
     @Operation(summary = "Assign maintenance staff member to ticket", description = "Staff or Admin only. Transitions OPEN tickets to ASSIGNED")
     public ResponseEntity<TicketResponse> assignStaff(
@@ -94,6 +155,16 @@ public class TicketController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * PATCH /api/helpdesk/tickets/{id}/status
+     * Transitions ticket between lifecycle states (e.g. IN_PROGRESS -> RESOLVED).
+     *
+     * @param id Ticket database primary key
+     * @param request Validated status transition payload
+     * @param currentUserId Injected user ID
+     * @param role Injected user role
+     * @return 200 OK with updated ticket details
+     */
     @PatchMapping("/{id}/status")
     @Operation(summary = "Update ticket lifecycle status", description = "Transitions between OPEN, ASSIGNED, IN_PROGRESS, RESOLVED, CLOSED, CANCELLED")
     public ResponseEntity<TicketResponse> updateStatus(
@@ -106,6 +177,15 @@ public class TicketController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * POST /api/helpdesk/tickets/{id}/cancel
+     * Allows ticket owner or admin to cancel an open/assigned ticket.
+     *
+     * @param id Ticket database primary key
+     * @param currentUserId Injected user ID
+     * @param role Injected user role
+     * @return 200 OK with cancelled ticket response
+     */
     @PostMapping("/{id}/cancel")
     @Operation(summary = "Cancel a ticket", description = "Allowed for ticket owner (if OPEN/ASSIGNED) or Admin")
     public ResponseEntity<TicketResponse> cancelTicket(
@@ -117,6 +197,16 @@ public class TicketController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * POST /api/helpdesk/tickets/{id}/comments
+     * Appends a comment or internal technician note to a ticket thread.
+     *
+     * @param id Ticket database primary key
+     * @param request Validated comment body and internal flag
+     * @param currentUserId Injected author user ID
+     * @param role Injected author role
+     * @return 201 CREATED with comment response
+     */
     @PostMapping("/{id}/comments")
     @Operation(summary = "Add a comment or update note to a ticket", description = "Add messages. Staff can set isInternalNote=true for private notes")
     public ResponseEntity<CommentResponse> addComment(
@@ -129,8 +219,17 @@ public class TicketController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    /**
+     * GET /api/helpdesk/tickets/{id}/comments
+     * Retrieves discussion thread comments (internal notes hidden from regular students).
+     *
+     * @param id Ticket database primary key
+     * @param currentUserId Injected requester ID
+     * @param role Injected requester role
+     * @return 200 OK with list of visible comments
+     */
     @GetMapping("/{id}/comments")
-    @Operation(summary = "Get conversation history and notes for a ticket", description = "Retrieves notes. Internal notes hidden from non-staff students")
+    @Operation(summary = "Get comments history and notes for a ticket", description = "Retrieves notes. Internal notes hidden from non-staff students")
     public ResponseEntity<List<CommentResponse>> getComments(
             @PathVariable Long id,
             @RequestHeader(value = "X-User-Id", required = false) @Parameter(hidden = true) Long currentUserId,

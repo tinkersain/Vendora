@@ -24,6 +24,15 @@ import com.vendora.marketplace.dto.MarketplaceRequestResponse;
 import com.vendora.marketplace.entity.MarketplaceRequestStatus;
 import com.vendora.marketplace.service.MarketplaceRequestService;
 
+/**
+ * ============================================================================
+ * MARKETPLACE REQUEST CONTROLLER TEST SUITE
+ * ============================================================================
+ * 
+ * Verifies purchase request endpoints, header and query parameter fallbacks,
+ * and HTTP response envelopes.
+ * ============================================================================
+ */
 @ExtendWith(MockitoExtension.class)
 class MarketplaceRequestControllerTest {
 
@@ -44,61 +53,81 @@ class MarketplaceRequestControllerTest {
     }
 
     @Test
-    @DisplayName("createRequest - returns 201 Created")
+    @DisplayName("createRequest - returns 201 Created with header and param buyerId")
     void testCreateRequest() {
         MarketplaceRequestCreateDto dto = new MarketplaceRequestCreateDto(1, "Interested");
         when(requestService.createRequest(eq(100L), eq(10L), any(MarketplaceRequestCreateDto.class))).thenReturn(sampleResponse);
 
-        ResponseEntity<MarketplaceRequestResponse> response = controller.createRequest(100L, 10L, null, dto);
+        // Header provided
+        ResponseEntity<MarketplaceRequestResponse> response1 = controller.createRequest(100L, 10L, null, dto);
+        assertEquals(HttpStatus.CREATED, response1.getStatusCode());
+        assertNotNull(response1.getBody());
+        assertEquals(1L, response1.getBody().getId());
 
-        assertEquals(HttpStatus.CREATED, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(1L, response.getBody().getId());
+        // Header null, param provided
+        ResponseEntity<MarketplaceRequestResponse> response2 = controller.createRequest(100L, null, 10L, dto);
+        assertEquals(HttpStatus.CREATED, response2.getStatusCode());
     }
 
     @Test
-    @DisplayName("getRequestsForListing - returns 200 OK")
+    @DisplayName("getRequestsForListing - returns 200 OK with header and param sellerId")
     void testGetRequestsForListing() {
         when(requestService.getRequestsForListing(100L, 20L)).thenReturn(Collections.singletonList(sampleResponse));
 
-        ResponseEntity<List<MarketplaceRequestResponse>> response = controller.getRequestsForListing(100L, 20L, null);
+        // Header provided
+        ResponseEntity<List<MarketplaceRequestResponse>> response1 = controller.getRequestsForListing(100L, 20L, null);
+        assertEquals(HttpStatus.OK, response1.getStatusCode());
+        assertEquals(1, response1.getBody().size());
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(1, response.getBody().size());
+        // Header null, param provided
+        ResponseEntity<List<MarketplaceRequestResponse>> response2 = controller.getRequestsForListing(100L, null, 20L);
+        assertEquals(HttpStatus.OK, response2.getStatusCode());
     }
 
     @Test
-    @DisplayName("getMyRequests - returns 200 OK")
+    @DisplayName("getMyRequests - returns 200 OK with header and param buyerId")
     void testGetMyRequests() {
         when(requestService.getMyRequests(10L)).thenReturn(Collections.singletonList(sampleResponse));
 
-        ResponseEntity<List<MarketplaceRequestResponse>> response = controller.getMyRequests(10L, null);
+        // Header provided
+        ResponseEntity<List<MarketplaceRequestResponse>> response1 = controller.getMyRequests(10L, null);
+        assertEquals(HttpStatus.OK, response1.getStatusCode());
+        assertEquals(1, response1.getBody().size());
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(1, response.getBody().size());
+        // Header null, param provided
+        ResponseEntity<List<MarketplaceRequestResponse>> response2 = controller.getMyRequests(null, 10L);
+        assertEquals(HttpStatus.OK, response2.getStatusCode());
     }
 
     @Test
-    @DisplayName("updateRequestStatus - returns 200 OK")
+    @DisplayName("updateRequestStatus - returns 200 OK with header and param sellerId")
     void testUpdateRequestStatus() {
         sampleResponse.setStatus(MarketplaceRequestStatus.ACCEPTED);
         when(requestService.updateRequestStatus(1L, 20L, MarketplaceRequestStatus.ACCEPTED)).thenReturn(sampleResponse);
 
-        ResponseEntity<MarketplaceRequestResponse> response = controller.updateRequestStatus(1L, 20L, null, MarketplaceRequestStatus.ACCEPTED);
+        // Header provided
+        ResponseEntity<MarketplaceRequestResponse> response1 = controller.updateRequestStatus(1L, 20L, null, MarketplaceRequestStatus.ACCEPTED);
+        assertEquals(HttpStatus.OK, response1.getStatusCode());
+        assertEquals(MarketplaceRequestStatus.ACCEPTED, response1.getBody().getStatus());
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(MarketplaceRequestStatus.ACCEPTED, response.getBody().getStatus());
+        // Header null, param provided
+        ResponseEntity<MarketplaceRequestResponse> response2 = controller.updateRequestStatus(1L, null, 20L, MarketplaceRequestStatus.ACCEPTED);
+        assertEquals(HttpStatus.OK, response2.getStatusCode());
     }
 
     @Test
-    @DisplayName("cancelRequest - returns 200 OK")
+    @DisplayName("cancelRequest - returns 200 OK with header and param buyerId")
     void testCancelRequest() {
         sampleResponse.setStatus(MarketplaceRequestStatus.CANCELLED);
         when(requestService.cancelRequest(1L, 10L)).thenReturn(sampleResponse);
 
-        ResponseEntity<MarketplaceRequestResponse> response = controller.cancelRequest(1L, 10L, null);
+        // Header provided
+        ResponseEntity<MarketplaceRequestResponse> response1 = controller.cancelRequest(1L, 10L, null);
+        assertEquals(HttpStatus.OK, response1.getStatusCode());
+        assertEquals(MarketplaceRequestStatus.CANCELLED, response1.getBody().getStatus());
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(MarketplaceRequestStatus.CANCELLED, response.getBody().getStatus());
+        // Header null, param provided
+        ResponseEntity<MarketplaceRequestResponse> response2 = controller.cancelRequest(1L, null, 10L);
+        assertEquals(HttpStatus.OK, response2.getStatusCode());
     }
 }

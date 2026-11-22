@@ -28,6 +28,14 @@ import com.vendora.marketplace.entity.ListingCondition;
 import com.vendora.marketplace.entity.ListingStatus;
 import com.vendora.marketplace.service.ListingService;
 
+/**
+ * ============================================================================
+ * LISTING CONTROLLER TEST SUITE
+ * ============================================================================
+ * 
+ * Verifies REST endpoint routing, query parameter mapping, and HTTP responses.
+ * ============================================================================
+ */
 @ExtendWith(MockitoExtension.class)
 class ListingControllerTest {
 
@@ -54,16 +62,21 @@ class ListingControllerTest {
     }
 
     @Test
-    @DisplayName("createListing - returns 201 Created")
+    @DisplayName("createListing - returns 201 Created with authenticated user and null user")
     void testCreateListing() {
         ListingRequest request = new ListingRequest();
         when(listingService.createListing(any(ListingRequest.class), eq(10L))).thenReturn(sampleListing);
 
-        ResponseEntity<ListingResponse> response = listingController.createListing(10L, request);
+        // Authenticated header provided
+        ResponseEntity<ListingResponse> response1 = listingController.createListing(10L, request);
+        assertEquals(HttpStatus.CREATED, response1.getStatusCode());
+        assertNotNull(response1.getBody());
+        assertEquals("Engineering Textbook", response1.getBody().getTitle());
 
-        assertEquals(HttpStatus.CREATED, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals("Engineering Textbook", response.getBody().getTitle());
+        // Header null
+        when(listingService.createListing(any(ListingRequest.class), eq(null))).thenReturn(sampleListing);
+        ResponseEntity<ListingResponse> response2 = listingController.createListing(null, request);
+        assertEquals(HttpStatus.CREATED, response2.getStatusCode());
     }
 
     @Test
@@ -122,36 +135,48 @@ class ListingControllerTest {
     }
 
     @Test
-    @DisplayName("updateListing - returns 200 OK with header sellerId")
+    @DisplayName("updateListing - returns 200 OK with header and param sellerId")
     void testUpdateListing() {
         ListingUpdateRequest updateReq = new ListingUpdateRequest();
         when(listingService.updateListing(eq(1L), eq(10L), any(ListingUpdateRequest.class))).thenReturn(sampleListing);
 
-        ResponseEntity<ListingResponse> response = listingController.updateListing(1L, 10L, null, updateReq);
+        // Header provided
+        ResponseEntity<ListingResponse> response1 = listingController.updateListing(1L, 10L, null, updateReq);
+        assertEquals(HttpStatus.OK, response1.getStatusCode());
+        assertEquals(1L, response1.getBody().getId());
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(1L, response.getBody().getId());
+        // Header null, param provided
+        ResponseEntity<ListingResponse> response2 = listingController.updateListing(1L, null, 10L, updateReq);
+        assertEquals(HttpStatus.OK, response2.getStatusCode());
     }
 
     @Test
-    @DisplayName("updateListingStatus - returns 200 OK")
+    @DisplayName("updateListingStatus - returns 200 OK with header and param sellerId")
     void testUpdateListingStatus() {
         sampleListing.setStatus(ListingStatus.SOLD);
         when(listingService.updateListingStatus(1L, 10L, ListingStatus.SOLD)).thenReturn(sampleListing);
 
-        ResponseEntity<ListingResponse> response = listingController.updateListingStatus(1L, null, 10L, ListingStatus.SOLD);
+        // Header null, param provided
+        ResponseEntity<ListingResponse> response1 = listingController.updateListingStatus(1L, null, 10L, ListingStatus.SOLD);
+        assertEquals(HttpStatus.OK, response1.getStatusCode());
+        assertEquals(ListingStatus.SOLD, response1.getBody().getStatus());
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(ListingStatus.SOLD, response.getBody().getStatus());
+        // Header provided, param null
+        ResponseEntity<ListingResponse> response2 = listingController.updateListingStatus(1L, 10L, null, ListingStatus.SOLD);
+        assertEquals(HttpStatus.OK, response2.getStatusCode());
     }
 
     @Test
-    @DisplayName("deleteListing - returns 204 No Content")
+    @DisplayName("deleteListing - returns 204 No Content with header and param sellerId")
     void testDeleteListing() {
         doNothing().when(listingService).deleteListing(1L, 10L);
 
-        ResponseEntity<Void> response = listingController.deleteListing(1L, 10L, null);
+        // Header provided
+        ResponseEntity<Void> response1 = listingController.deleteListing(1L, 10L, null);
+        assertEquals(HttpStatus.NO_CONTENT, response1.getStatusCode());
 
-        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        // Header null, param provided
+        ResponseEntity<Void> response2 = listingController.deleteListing(1L, null, 10L);
+        assertEquals(HttpStatus.NO_CONTENT, response2.getStatusCode());
     }
 }

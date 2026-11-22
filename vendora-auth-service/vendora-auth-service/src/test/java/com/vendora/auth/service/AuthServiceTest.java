@@ -5,48 +5,51 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyLong;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.vendora.auth.client.UserServiceClient;
+import com.vendora.auth.client.UserClient;
 import com.vendora.auth.dto.AuthUserDetails;
 import com.vendora.auth.dto.LoginRequest;
 import com.vendora.auth.dto.LoginResponse;
 import com.vendora.auth.dto.TokenValidationResponse;
 
-import feign.FeignException;
-import feign.Request;
-import feign.RequestTemplate;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 
-import java.util.Collections;
-
+/**
+ * ============================================================================
+ * UNIT TESTS: AUTHENTICATION SERVICE BUSINESS LOGIC
+ * ============================================================================
+ * Tests user login flow, password matching, account status checks, resilient
+ * UserClient delegation, and JWT validation.
+ * ============================================================================
+ */
 class AuthServiceTest {
 
-    private UserServiceClient userServiceClient;
+    private UserClient userClient;
     private JwtService jwtService;
     private PasswordEncoder passwordEncoder;
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        userServiceClient = mock(UserServiceClient.class);
+        userClient = mock(UserClient.class);
         jwtService = mock(JwtService.class);
         passwordEncoder = mock(PasswordEncoder.class);
-        authService = new AuthService(userServiceClient, jwtService, passwordEncoder);
+        authService = new AuthService(userClient, jwtService, passwordEncoder);
     }
 
     @Test
+    @DisplayName("login - Successful authentication generates JWT")
     void testLoginSuccess() {
         LoginRequest req = new LoginRequest();
         req.setEmail("test@vendora.com");
@@ -59,7 +62,7 @@ class AuthServiceTest {
         user.setRole("STUDENT");
         user.setAccountStatus("ACTIVE");
 
-        when(userServiceClient.getUserByEmail(eq("test@vendora.com"), anyString())).thenReturn(user);
+        when(userClient.getUserByEmail(eq("test@vendora.com"), anyString())).thenReturn(user);
         when(passwordEncoder.matches("Password123", "hashed_pass")).thenReturn(true);
         when(jwtService.generateToken(1L, "test@vendora.com", "STUDENT")).thenReturn("mock-jwt-token");
         when(jwtService.getExpirationInMillis()).thenReturn(3600000L);
@@ -74,6 +77,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("login - Throws 401 Unauthorized when password does not match")
     void testLoginInvalidPassword() {
         LoginRequest req = new LoginRequest();
         req.setEmail("test@vendora.com");
@@ -86,7 +90,7 @@ class AuthServiceTest {
         user.setRole("STUDENT");
         user.setAccountStatus("ACTIVE");
 
-        when(userServiceClient.getUserByEmail(eq("test@vendora.com"), anyString())).thenReturn(user);
+        when(userClient.getUserByEmail(eq("test@vendora.com"), anyString())).thenReturn(user);
         when(passwordEncoder.matches("WrongPassword", "hashed_pass")).thenReturn(false);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> authService.login(req));
@@ -94,6 +98,20 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("login - Throws 401 Unauthorized when user client returns null user")
+    void testLoginNullUser() {
+        LoginRequest req = new LoginRequest();
+        req.setEmail("nulluser@vendora.com");
+        req.setPassword("Password123");
+
+        when(userClient.getUserByEmail(eq("nulluser@vendora.com"), anyString())).thenReturn(null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> authService.login(req));
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("login - Throws 403 Forbidden when account status is not ACTIVE")
     void testLoginInactiveAccount() {
         LoginRequest req = new LoginRequest();
         req.setEmail("test@vendora.com");
@@ -106,7 +124,7 @@ class AuthServiceTest {
         user.setRole("STUDENT");
         user.setAccountStatus("SUSPENDED");
 
-        when(userServiceClient.getUserByEmail(eq("test@vendora.com"), anyString())).thenReturn(user);
+        when(userClient.getUserByEmail(eq("test@vendora.com"), anyString())).thenReturn(user);
         when(passwordEncoder.matches("Password123", "hashed_pass")).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> authService.login(req));
@@ -114,42 +132,34 @@ class AuthServiceTest {
     }
 
     @Test
-    void testLoginUserNotFound() {
-        LoginRequest req = new LoginRequest();
-        req.setEmail("unknown@vendora.com");
-        req.setPassword("Password123");
-
-        Request feignReq = Request.create(Request.HttpMethod.GET, "/internal/users/auth-details", Collections.emptyMap(), null, new RequestTemplate());
-        when(userServiceClient.getUserByEmail(eq("unknown@vendora.com"), anyString()))
-                .thenThrow(new FeignException.NotFound("Not found", feignReq, null, null));
-
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> authService.login(req));
-        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
-    }
-
-    @Test
-    void testLoginServiceUnavailable() {
+    @DisplayName("login - Propagates 503 SERVICE_UNAVAILABLE when UserClient throws circuit breaker outage")
+    void testLoginCircuitBreakerOutage() {
         LoginRequest req = new LoginRequest();
         req.setEmail("test@vendora.com");
         req.setPassword("Password123");
 
-        when(userServiceClient.getUserByEmail(anyString(), anyString())).thenThrow(new RuntimeException("Connection refused"));
+        when(userClient.getUserByEmail(anyString(), anyString()))
+                .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "User Service circuit breaker OPEN"));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> authService.login(req));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
     }
 
     @Test
+    @DisplayName("validateToken - Returns valid payload when token is authentic and active")
     void testValidateTokenValid() {
+        String authHeader = "Bearer valid.jwt.token";
+
         Claims claims = mock(Claims.class);
         when(claims.getSubject()).thenReturn("10");
         when(claims.get("email", String.class)).thenReturn("valid@vendora.com");
         when(claims.get("role", String.class)).thenReturn("ADMIN");
 
-        when(jwtService.extractAllClaims("valid_token")).thenReturn(claims);
+        when(jwtService.extractAllClaims("valid.jwt.token")).thenReturn(claims);
 
-        TokenValidationResponse resp = authService.validateToken("Bearer valid_token");
+        TokenValidationResponse resp = authService.validateToken(authHeader);
 
+        assertNotNull(resp);
         assertTrue(resp.isValid());
         assertEquals(10L, resp.getUserId());
         assertEquals("valid@vendora.com", resp.getEmail());
@@ -157,19 +167,43 @@ class AuthServiceTest {
     }
 
     @Test
+    @DisplayName("validateToken - Returns invalid on null or malformed Authorization header")
     void testValidateTokenInvalidHeader() {
-        TokenValidationResponse resp1 = authService.validateToken(null);
-        assertFalse(resp1.isValid());
+        TokenValidationResponse respNull = authService.validateToken(null);
+        assertFalse(respNull.isValid());
+        assertEquals("Missing or invalid Authorization header", respNull.getMessage());
 
-        TokenValidationResponse resp2 = authService.validateToken("Basic 123");
-        assertFalse(resp2.isValid());
+        TokenValidationResponse respNoBearer = authService.validateToken("Basic dXNlcjpwYXNz");
+        assertFalse(respNoBearer.isValid());
+        assertEquals("Missing or invalid Authorization header", respNoBearer.getMessage());
     }
 
     @Test
-    void testValidateTokenExpiredOrCorrupted() {
-        when(jwtService.extractAllClaims("expired_token")).thenThrow(new JwtException("Token expired"));
+    @DisplayName("validateToken - Returns invalid when token parsing throws JwtException")
+    void testValidateTokenJwtException() {
+        String authHeader = "Bearer expired.or.malformed.token";
+        when(jwtService.extractAllClaims("expired.or.malformed.token"))
+                .thenThrow(new JwtException("Token expired"));
 
-        TokenValidationResponse resp = authService.validateToken("Bearer expired_token");
+        TokenValidationResponse resp = authService.validateToken(authHeader);
+
+        assertNotNull(resp);
+        assertFalse(resp.isValid());
+        assertTrue(resp.getMessage().contains("Token expired"));
+    }
+
+    @Test
+    @DisplayName("validateToken - Returns invalid when subject is not a valid Long ID")
+    void testValidateTokenInvalidSubjectNumber() {
+        String authHeader = "Bearer token.with.bad.subject";
+
+        Claims claims = mock(Claims.class);
+        when(claims.getSubject()).thenReturn("not-a-number");
+        when(jwtService.extractAllClaims("token.with.bad.subject")).thenReturn(claims);
+
+        TokenValidationResponse resp = authService.validateToken(authHeader);
+
+        assertNotNull(resp);
         assertFalse(resp.isValid());
     }
 }

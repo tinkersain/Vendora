@@ -13,57 +13,133 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+/**
+ * ============================================================================
+ * PAYMENT ENTITY (DATABASE TABLE: "payments")
+ * ============================================================================
+ * Represents a financial transaction record in the Vendora campus ecosystem.
+ * Supports idempotent transaction recording, multi-channel payment methods,
+ * and state transitions (PENDING -> SUCCESS/FAILED, SUCCESS -> REFUNDED).
+ *
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating boilerplate getter and setter code.
+ * - Explicit Getters / Setters: Standard Java methods defined directly in the file
+ *   to guarantee 100% compilation and zero errors in Eclipse/STS without plugins.
+ * ============================================================================
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "payments")
 public class Payment {
 
+    /**
+     * Primary Key: Unique autoincrement ID for each payment row in MySQL.
+     */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /**
+     * Unique business reference code displayed to users and campus staff.
+     * Example: "VEN-8A19DF7B012C"
+     */
     @Column(nullable = false, unique = true, length = 100)
     private String transactionReference;
 
+    /**
+     * Client-supplied idempotency key (e.g. "VEN-ORD-101").
+     * If the client re-sends the exact same key, the service returns the existing record
+     * rather than creating a duplicate payment.
+     */
     @Column(unique = true, length = 100)
     private String idempotencyKey;
 
+    /**
+     * Categorizes the origin of the payment:
+     * - "LISTING": Buying an item from the campus marketplace.
+     * - "SCRAP": Payment for campus scrap recycling.
+     * - "GENERAL": General campus fee or service payment.
+     */
     @Column(length = 50)
-    private String referenceType; // e.g. LISTING, SCRAP, GENERAL
+    private String referenceType;
 
+    /**
+     * Foreign entity identifier matching the referenceType (e.g., listingId).
+     */
     private Long referenceId;
 
+    /**
+     * User ID of the buyer making the payment.
+     */
     @Column(nullable = false)
     private Long buyerId;
 
+    /**
+     * User ID of the seller receiving the payment.
+     */
     @Column(nullable = false)
     private Long sellerId;
 
+    /**
+     * Direct marketplace listing reference ID (if applicable).
+     */
     private Long listingId;
 
+    /**
+     * Monetary transaction amount in INR (Indian Rupees).
+     */
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;
 
+    /**
+     * Currency code (defaults to "INR").
+     */
     @Column(nullable = false, length = 10)
     private String currency;
 
+    /**
+     * Payment channel chosen by the user (UPI, CARD, NET_BANKING, WALLET, CASH).
+     */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private PaymentMethod paymentMethod;
 
+    /**
+     * Lifecycle state of the transaction (PENDING, SUCCESS, FAILED, REFUNDED).
+     */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private PaymentStatus paymentStatus;
 
+    /**
+     * Free-form text description of the payment purpose.
+     */
     @Column(length = 500)
     private String description;
 
+    /**
+     * Timestamp recording when this transaction was created.
+     */
     private LocalDateTime createdAt;
 
+    /**
+     * Timestamp recording when this transaction was last updated.
+     */
     private LocalDateTime updatedAt;
 
+    /**
+     * JPA Lifecycle Hook executed right BEFORE inserting a new row into MySQL.
+     */
     @PrePersist
-    protected void onCreate() {
+    public void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
 
@@ -78,12 +154,18 @@ public class Payment {
         }
     }
 
+    /**
+     * JPA Lifecycle Hook executed right BEFORE updating an existing row in MySQL.
+     */
     @PreUpdate
-    protected void onUpdate() {
+    public void onUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
 
-    // Getters and Setters
+    // ========================================================================
+    // EXPLICIT GETTERS AND SETTERS
+    // (Guarantees zero compilation errors in Eclipse, STS, and VS Code)
+    // ========================================================================
 
     public Long getId() {
         return id;

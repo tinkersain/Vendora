@@ -4,6 +4,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+/**
+ * ============================================================================
+ * CROSS-ORIGIN RESOURCE SHARING (CORS) CONFIGURATION
+ * ============================================================================
+ * Defines browser security rules for direct cross-origin calls to the User Service.
+ * ============================================================================
+ */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
 

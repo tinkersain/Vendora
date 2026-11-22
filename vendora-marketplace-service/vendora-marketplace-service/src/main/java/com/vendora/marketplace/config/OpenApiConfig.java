@@ -12,15 +12,36 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 
+/**
+ * ============================================================================
+ * OPENAPI & SWAGGER UI DOCUMENTATION CONFIGURATION
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Configures interactive Swagger documentation available at:
+ * http://localhost:8083/swagger-ui/index.html or routed through the API Gateway.
+ *
+ * Configures:
+ * 1. API Title, Description, and Version metadata.
+ * 2. Gateway vs Direct service server URL endpoints.
+ * 3. JWT Bearer token authentication header for Swagger testing.
+ * ============================================================================
+ */
 @Configuration
 public class OpenApiConfig {
 
+    /**
+     * Builds and registers the custom OpenAPI configuration bean in Spring context.
+     *
+     * @return OpenAPI configuration object
+     */
     @Bean
     public OpenAPI marketplaceServiceOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
                         .title("Vendora Marketplace Service API")
-                        .description("Campus Marketplace: Listings, Buyer Purchase Requests, and In-App Chat APIs")
+                        .description("Campus Marketplace: Listings and Buyer Purchase Requests APIs")
                         .version("1.0.0"))
                 .servers(List.of(
                         new Server().url("http://localhost:8080").description("API Gateway (Port 8080)"),

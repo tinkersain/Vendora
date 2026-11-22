@@ -16,12 +16,32 @@ import com.vendora.marketplace.entity.MarketplaceRequestStatus;
 import com.vendora.marketplace.repository.ListingRepository;
 import com.vendora.marketplace.repository.MarketplaceRequestRepository;
 
+/**
+ * ============================================================================
+ * MARKETPLACE PURCHASE REQUEST SERVICE LAYER
+ * ============================================================================
+ * 
+ * ROLE & BUSINESS LOGIC:
+ * ----------------------------------------------------------------------------
+ * Implements buyer purchase requests and seller approval workflows:
+ * 1. Purchase Request Creation:
+ *    - Validates listing availability and stock sufficiency.
+ *    - Prevents sellers from requesting their own items.
+ * 2. Request Review:
+ *    - Allows sellers to see pending buyer requests.
+ * 3. Approval / Rejection:
+ *    - Upon acceptance, decrements listing quantity and marks listing SOLD if 0.
+ * 4. Request Cancellation:
+ *    - Allows buyers to withdraw pending requests.
+ * ============================================================================
+ */
 @Service
 public class MarketplaceRequestService {
 
     private final MarketplaceRequestRepository requestRepository;
     private final ListingRepository listingRepository;
 
+    // Constructor injection of repository dependencies
     public MarketplaceRequestService(
             MarketplaceRequestRepository requestRepository,
             ListingRepository listingRepository) {
@@ -29,7 +49,14 @@ public class MarketplaceRequestService {
         this.listingRepository = listingRepository;
     }
 
-    // 1. Buyer creates a purchase request
+    /**
+     * Buyer submits a purchase request for a listing.
+     *
+     * @param listingId Target listing ID
+     * @param buyerId Buyer user ID
+     * @param dto Request payload with quantity and message
+     * @return Created request response DTO
+     */
     @Transactional
     public MarketplaceRequestResponse createRequest(
             Long listingId, Long buyerId, MarketplaceRequestCreateDto dto) {
@@ -38,16 +65,19 @@ public class MarketplaceRequestService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Listing not found with ID: " + listingId));
 
+        // Listing must be currently AVAILABLE
         if (listing.getStatus() != ListingStatus.AVAILABLE) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Listing is not currently available for requests");
         }
 
+        // Sellers cannot purchase their own listing
         if (listing.getSellerId().equals(buyerId)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "You cannot submit a request for your own listing");
         }
 
+        // Requested quantity cannot exceed available stock
         if (dto.getRequestedQuantity() > listing.getQuantity()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -66,10 +96,15 @@ public class MarketplaceRequestService {
         return mapToResponse(saved);
     }
 
-    // 2. Seller views all requests for their listing
+    /**
+     * Seller views all requests submitted for their listing.
+     *
+     * @param listingId Target listing ID
+     * @param sellerId Current seller user ID
+     * @return List of requests for the listing
+     */
     @Transactional(readOnly = true)
     public List<MarketplaceRequestResponse> getRequestsForListing(Long listingId, Long sellerId) {
-
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Listing not found with ID: " + listingId));
@@ -85,17 +120,28 @@ public class MarketplaceRequestService {
                 .toList();
     }
 
-    // 3. Buyer views all requests they created
+    /**
+     * Buyer views all requests they created across all listings.
+     *
+     * @param buyerId Buyer user ID
+     * @return List of buyer requests
+     */
     @Transactional(readOnly = true)
     public List<MarketplaceRequestResponse> getMyRequests(Long buyerId) {
-
         return requestRepository.findByBuyerId(buyerId)
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
-    // 4. Seller updates request status (ACCEPTED or REJECTED)
+    /**
+     * Seller updates request status (ACCEPTED or REJECTED).
+     *
+     * @param requestId Target request ID
+     * @param sellerId Current seller ID
+     * @param newStatus Target status (ACCEPTED or REJECTED)
+     * @return Updated request response DTO
+     */
     @Transactional
     public MarketplaceRequestResponse updateRequestStatus(
             Long requestId, Long sellerId, MarketplaceRequestStatus newStatus) {
@@ -108,16 +154,19 @@ public class MarketplaceRequestService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Listing not found with ID: " + request.getListingId()));
 
+        // Security check: Only the seller of the listing can accept/reject requests
         if (!listing.getSellerId().equals(sellerId)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "You are not authorized to respond to this request");
         }
 
+        // Only PENDING requests can be updated
         if (request.getStatus() != MarketplaceRequestStatus.PENDING) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Only pending requests can be updated");
         }
 
+        // If accepting, decrement listing inventory and check stock sufficiency
         if (newStatus == MarketplaceRequestStatus.ACCEPTED) {
             if (listing.getStatus() != ListingStatus.AVAILABLE || listing.getQuantity() < request.getRequestedQuantity()) {
                 throw new ResponseStatusException(
@@ -137,19 +186,26 @@ public class MarketplaceRequestService {
         return mapToResponse(saved);
     }
 
-    // 5. Buyer cancels pending request
+    /**
+     * Buyer cancels their own pending purchase request.
+     *
+     * @param requestId Target request ID
+     * @param buyerId Current buyer ID
+     * @return Cancelled request response DTO
+     */
     @Transactional
     public MarketplaceRequestResponse cancelRequest(Long requestId, Long buyerId) {
-
         MarketplaceRequest request = requestRepository.findById(requestId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Request not found with ID: " + requestId));
 
+        // Security check: Only the buyer can cancel their own request
         if (!request.getBuyerId().equals(buyerId)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "You can only cancel your own requests");
         }
 
+        // Only PENDING requests can be cancelled
         if (request.getStatus() != MarketplaceRequestStatus.PENDING) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Only pending requests can be cancelled");
@@ -160,6 +216,9 @@ public class MarketplaceRequestService {
         return mapToResponse(saved);
     }
 
+    /**
+     * Converts a database MarketplaceRequest entity into a response DTO.
+     */
     public MarketplaceRequestResponse mapToResponse(MarketplaceRequest request) {
         return new MarketplaceRequestResponse(
                 request.getId(),

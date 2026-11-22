@@ -1,18 +1,18 @@
 package com.vendora.user.service;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
-import java.util.Optional;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,6 +26,14 @@ import com.vendora.user.entity.Role;
 import com.vendora.user.entity.User;
 import com.vendora.user.repository.UserRepository;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: USER SERVICE BUSINESS LOGIC
+ * ============================================================================
+ * Tests user registration, duplicate validations, profile queries, updates,
+ * role transitions, and Auth Service credential queries.
+ * ============================================================================
+ */
 class UserServiceTest {
 
     private UserRepository userRepository;
@@ -40,6 +48,7 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("registerUser - Success with full fields")
     void testRegisterUserSuccess() {
         UserRegistrationRequest request = new UserRegistrationRequest();
         request.setFullName("John Doe");
@@ -75,6 +84,34 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("registerUser - Success with null phone and blank registration number")
+    void testRegisterUser_NullPhoneAndBlankRegNum() {
+        UserRegistrationRequest request = new UserRegistrationRequest();
+        request.setFullName("Jane Doe");
+        request.setEmail("jane@example.com");
+        request.setPhone(null);
+        request.setRegistrationNumber("   ");
+        request.setPassword("Secret123");
+
+        when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
+        when(passwordEncoder.encode("Secret123")).thenReturn("encodedSecret");
+
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+            User u = invocation.getArgument(0);
+            u.setId(2L);
+            return u;
+        });
+
+        UserResponse response = userService.registerUser(request);
+
+        assertNotNull(response);
+        assertEquals("Jane Doe", response.getFullName());
+        assertNull(response.getPhone());
+        assertNull(response.getRegistrationNumber());
+    }
+
+    @Test
+    @DisplayName("registerUser - Duplicate email throws 409 CONFLICT")
     void testRegisterUserDuplicateEmail() {
         UserRegistrationRequest request = new UserRegistrationRequest();
         request.setFullName("John Doe");
@@ -88,6 +125,7 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("registerUser - Duplicate registration number throws 409 CONFLICT")
     void testRegisterUserDuplicateRegistrationNumber() {
         UserRegistrationRequest request = new UserRegistrationRequest();
         request.setFullName("John Doe");
@@ -103,6 +141,7 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("getUserById - Success")
     void testGetUserByIdSuccess() {
         User user = new User();
         user.setId(5L);
@@ -119,6 +158,7 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("getUserById - NotFound throws 404")
     void testGetUserByIdNotFound() {
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
 
@@ -127,6 +167,7 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("updateUserProfile - Updates full name and phone")
     void testUpdateUserProfile() {
         User user = new User();
         user.setId(2L);
@@ -146,6 +187,25 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("updateUserProfile - Skips null or blank fields")
+    void testUpdateUserProfile_BlankFields() {
+        User user = new User();
+        user.setId(2L);
+        user.setFullName("Original Name");
+        user.setPhone("9999999999");
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserProfileUpdateRequest updateReq = new UserProfileUpdateRequest("   ", null);
+        UserResponse updated = userService.updateUserProfile(2L, updateReq);
+
+        assertEquals("Original Name", updated.getFullName());
+        assertEquals("9999999999", updated.getPhone());
+    }
+
+    @Test
+    @DisplayName("updateAccountStatus - Success")
     void testUpdateAccountStatus() {
         User user = new User();
         user.setId(3L);
@@ -159,6 +219,21 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("updateUserRole - Success")
+    void testUpdateUserRole() {
+        User user = new User();
+        user.setId(4L);
+        user.setRole(Role.STUDENT);
+
+        when(userRepository.findById(4L)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserResponse resp = userService.updateUserRole(4L, Role.FACULTY);
+        assertEquals(Role.FACULTY, resp.getRole());
+    }
+
+    @Test
+    @DisplayName("getAuthUserDetails - Success")
     void testGetAuthUserDetailsSuccess() {
         User user = new User();
         user.setId(10L);
@@ -176,6 +251,7 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("getAuthUserDetails - NotFound throws 404")
     void testGetAuthUserDetailsNotFound() {
         when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
 

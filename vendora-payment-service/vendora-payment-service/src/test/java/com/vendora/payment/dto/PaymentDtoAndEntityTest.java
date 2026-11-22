@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +13,14 @@ import com.vendora.payment.entity.Payment;
 import com.vendora.payment.entity.PaymentMethod;
 import com.vendora.payment.entity.PaymentStatus;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: PAYMENT ENTITIES AND DTOS
+ * ============================================================================
+ * Tests getters, setters, lifecycle callbacks, and enum mapping for Payment entity,
+ * PaymentRequest DTO, and PaymentResponse DTO.
+ * ============================================================================
+ */
 class PaymentDtoAndEntityTest {
 
     @Test
@@ -52,8 +61,8 @@ class PaymentDtoAndEntityTest {
     }
 
     @Test
-    @DisplayName("Payment Entity - lifecycle callbacks")
-    void testPaymentLifecycle() throws Exception {
+    @DisplayName("Payment Entity - lifecycle callbacks with default values")
+    void testPaymentLifecycle_Defaults() throws Exception {
         Payment p = new Payment();
         p.setListingId(100L);
 
@@ -71,6 +80,38 @@ class PaymentDtoAndEntityTest {
         onUpdate.setAccessible(true);
         onUpdate.invoke(p);
         assertNotNull(p.getUpdatedAt());
+    }
+
+    @Test
+    @DisplayName("Payment Entity - lifecycle callbacks when values already provided")
+    void testPaymentLifecycle_ExistingValues() throws Exception {
+        Payment p = new Payment();
+        p.setCurrency("USD");
+        p.setReferenceType("SCRAP");
+        p.setReferenceId(42L);
+        p.setListingId(99L);
+
+        java.lang.reflect.Method onCreate = Payment.class.getDeclaredMethod("onCreate");
+        onCreate.setAccessible(true);
+        onCreate.invoke(p);
+
+        assertEquals("USD", p.getCurrency());
+        assertEquals("SCRAP", p.getReferenceType());
+        assertEquals(42L, p.getReferenceId());
+    }
+
+    @Test
+    @DisplayName("Payment Entity - lifecycle callbacks when referenceId and listingId are both null")
+    void testPaymentLifecycle_NullListingAndRef() throws Exception {
+        Payment p = new Payment();
+        p.setListingId(null);
+        p.setReferenceId(null);
+
+        java.lang.reflect.Method onCreate = Payment.class.getDeclaredMethod("onCreate");
+        onCreate.setAccessible(true);
+        onCreate.invoke(p);
+
+        assertNull(p.getReferenceId());
     }
 
     @Test

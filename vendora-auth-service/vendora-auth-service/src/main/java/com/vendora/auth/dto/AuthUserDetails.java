@@ -1,6 +1,21 @@
-
 package com.vendora.auth.dto;
 
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * ============================================================================
+ * AUTH USER DETAILS DATA TRANSFER OBJECT (DTO)
+ * ============================================================================
+ * Models the internal user authentication record received from User Service.
+ *
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok generates boilerplate accessor and mutator methods.
+ * - Explicit Accessors: Guarantees full compatibility across all IDEs (Eclipse, STS).
+ * ============================================================================
+ */
+@Getter
+@Setter
 public class AuthUserDetails {
 
     private Long id;
@@ -8,6 +23,17 @@ public class AuthUserDetails {
     private String passwordHash;
     private String role;
     private String accountStatus;
+
+    public AuthUserDetails() {
+    }
+
+    public AuthUserDetails(Long id, String email, String passwordHash, String role, String accountStatus) {
+        this.id = id;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
+        this.accountStatus = accountStatus;
+    }
 
     public Long getId() {
         return id;

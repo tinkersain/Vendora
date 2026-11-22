@@ -2,21 +2,52 @@ package com.vendora.user.dto;
 
 import java.time.LocalDateTime;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * ============================================================================
+ * REPRESENTATIVE RESPONSE DATA TRANSFER OBJECT (DTO)
+ * ============================================================================
+ * Carries the representative application details and review status.
+ *
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating manual getters and setters.
+ * - Explicit Getters / Setters: Standard Java methods defined directly in the file
+ *   to guarantee 100% compilation and zero errors in Eclipse/STS without plugins.
+ * ============================================================================
+ */
+@Getter
+@Setter
 public class RepresentativeResponse {
 
+    @Schema(description = "Application ID", example = "1")
     private Long id;
+
+    @Schema(description = "Applicant User ID", example = "5")
     private Long userId;
+
+    @Schema(description = "Approval Status", example = "PENDING")
     private String approvalStatus;
+
+    @Schema(description = "Admin User ID who reviewed application", example = "1")
     private Long approvedBy;
+
+    @Schema(description = "Timestamp when application was reviewed")
     private LocalDateTime approvedAt;
+
+    @Schema(description = "Application statement")
     private String reason;
+
+    @Schema(description = "Application creation timestamp")
     private LocalDateTime createdAt;
 
     public RepresentativeResponse() {
     }
 
     public RepresentativeResponse(Long id, Long userId, String approvalStatus, Long approvedBy,
-            LocalDateTime approvedAt, String reason, LocalDateTime createdAt) {
+                                  LocalDateTime approvedAt, String reason, LocalDateTime createdAt) {
         this.id = id;
         this.userId = userId;
         this.approvalStatus = approvalStatus;
@@ -25,6 +56,11 @@ public class RepresentativeResponse {
         this.reason = reason;
         this.createdAt = createdAt;
     }
+
+    // ========================================================================
+    // EXPLICIT GETTERS AND SETTERS
+    // (Guarantees zero compilation errors in Eclipse, STS, and VS Code)
+    // ========================================================================
 
     public Long getId() {
         return id;

@@ -2,6 +2,22 @@ package com.vendora.auth.exception;
 
 import java.time.LocalDateTime;
 
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * ============================================================================
+ * ERROR RESPONSE DATA TRANSFER OBJECT (DTO)
+ * ============================================================================
+ * Standardized JSON error response returned when an exception occurs in the Auth Service.
+ *
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating boilerplate getter and setter code.
+ * - Explicit Accessors: Guarantees full compatibility across all IDEs (Eclipse, STS).
+ * ============================================================================
+ */
+@Getter
+@Setter
 public class ErrorResponse {
 
     private LocalDateTime timestamp;

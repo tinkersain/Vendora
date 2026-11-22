@@ -2,6 +2,27 @@ package com.vendora.helpdesk.exception;
 
 import java.time.LocalDateTime;
 
+import lombok.Getter;
+import lombok.Setter;
+
+/**
+ * ============================================================================
+ * ERROR RESPONSE DTO (STANDARDIZED API ERROR PAYLOAD)
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Standardized JSON envelope returned across all failed HTTP requests in the
+ * Helpdesk Service, ensuring uniform client-side error parsing.
+ * 
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating boilerplate getters and setters.
+ * - Explicit Getters / Setters: Standard Java methods defined directly in the file
+ *   to guarantee 100% compilation and zero errors in Eclipse/STS without plugins.
+ * ============================================================================
+ */
+@Getter
+@Setter
 public class ErrorResponse {
 
     private LocalDateTime timestamp;
@@ -20,6 +41,11 @@ public class ErrorResponse {
         this.message = message;
         this.path = path;
     }
+
+    // ========================================================================
+    // EXPLICIT GETTERS AND SETTERS
+    // (Guarantees zero compilation errors in Eclipse, STS, and VS Code)
+    // ========================================================================
 
     public LocalDateTime getTimestamp() {
         return timestamp;

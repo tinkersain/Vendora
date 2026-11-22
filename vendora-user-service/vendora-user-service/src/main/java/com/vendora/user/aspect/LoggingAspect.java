@@ -13,8 +13,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * AOP Aspect for centralized logging across User Service controller and service layers,
- * tracking method entry, execution duration, and exceptions with SLF4J.
+ * ============================================================================
+ * LOGGING ASPECT (ASPECT-ORIENTED PROGRAMMING)
+ * ============================================================================
+ * Centralized logging aspect across User Service controller and service layers.
+ * Logs method execution timing, parameters, and uncaught exceptions.
+ * ============================================================================
  */
 @Aspect
 @Component
@@ -24,6 +28,7 @@ public class LoggingAspect {
 
     @Pointcut("within(com.vendora.user.controller..*) || within(com.vendora.user.service..*)")
     public void applicationPackagePointcut() {
+        // Pointcut signature method; body is empty by design
     }
 
     @Around("applicationPackagePointcut()")

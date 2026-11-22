@@ -8,8 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.vendora.marketplace.entity.ChatMessage;
-import com.vendora.marketplace.entity.Conversation;
 import com.vendora.marketplace.entity.Listing;
 import com.vendora.marketplace.entity.ListingCategory;
 import com.vendora.marketplace.entity.ListingCondition;
@@ -17,6 +15,14 @@ import com.vendora.marketplace.entity.ListingStatus;
 import com.vendora.marketplace.entity.MarketplaceRequest;
 import com.vendora.marketplace.entity.MarketplaceRequestStatus;
 
+/**
+ * ============================================================================
+ * MARKETPLACE DTO & ENTITY TEST SUITE
+ * ============================================================================
+ * 
+ * Verifies Marketplace entities, DTOs, lifecycle callbacks, and domain enums.
+ * ============================================================================
+ */
 class MarketplaceDtoAndEntityTest {
 
     @Test
@@ -115,104 +121,44 @@ class MarketplaceDtoAndEntityTest {
     }
 
     @Test
-    @DisplayName("Listing entity lifecycle callbacks")
-    void testListingLifecycle() throws Exception {
-        Listing listing = new Listing();
-        java.lang.reflect.Method onCreate = Listing.class.getDeclaredMethod("onCreate");
-        onCreate.setAccessible(true);
-        onCreate.invoke(listing);
+    @DisplayName("Listing entity lifecycle callbacks with all null and boundary branches")
+    void testListingLifecycle() {
+        // Case 1: Null status and null quantity
+        Listing l1 = new Listing();
+        l1.onCreate();
+        assertEquals(ListingStatus.AVAILABLE, l1.getStatus());
+        assertEquals(1, l1.getQuantity());
+        assertNotNull(l1.getCreatedAt());
+        assertNotNull(l1.getUpdatedAt());
 
-        assertNotNull(listing.getCreatedAt());
-        assertNotNull(listing.getUpdatedAt());
-        assertEquals(ListingStatus.AVAILABLE, listing.getStatus());
+        // Case 2: Pre-set status, and zero quantity (quantity <= 0 branch)
+        Listing l2 = new Listing();
+        l2.setStatus(ListingStatus.RESERVED);
+        l2.setQuantity(0);
+        l2.onCreate();
+        assertEquals(ListingStatus.RESERVED, l2.getStatus());
+        assertEquals(1, l2.getQuantity());
 
-        java.lang.reflect.Method onUpdate = Listing.class.getDeclaredMethod("onUpdate");
-        onUpdate.setAccessible(true);
-        onUpdate.invoke(listing);
-        assertNotNull(listing.getUpdatedAt());
+        // Case 3: Negative quantity
+        Listing l3 = new Listing();
+        l3.setQuantity(-5);
+        l3.onCreate();
+        assertEquals(1, l3.getQuantity());
+
+        // Case 4: Positive quantity (> 0 branch)
+        Listing l4 = new Listing();
+        l4.setQuantity(10);
+        l4.onCreate();
+        assertEquals(10, l4.getQuantity());
+
+        // onUpdate callback
+        l1.onUpdate();
+        assertNotNull(l1.getUpdatedAt());
     }
 
     @Test
-    @DisplayName("Conversation and ChatMessage entity and DTO tests")
-    void testChatEntitiesAndDtos() {
-        LocalDateTime now = LocalDateTime.now();
-        Conversation conv = new Conversation();
-        conv.setId(10L);
-        conv.setListingId(1L);
-        conv.setBuyerId(20L);
-        conv.setSellerId(5L);
-        conv.setCreatedAt(now);
-
-        assertEquals(10L, conv.getId());
-        assertEquals(1L, conv.getListingId());
-        assertEquals(20L, conv.getBuyerId());
-        assertEquals(5L, conv.getSellerId());
-        assertEquals(now, conv.getCreatedAt());
-
-        ChatMessage msg = new ChatMessage();
-        msg.setId(50L);
-        msg.setConversationId(10L);
-        msg.setSenderId(20L);
-        msg.setMessage("Is this still available?");
-        msg.setSentAt(now);
-
-        assertEquals(50L, msg.getId());
-        assertEquals(10L, msg.getConversationId());
-        assertEquals(20L, msg.getSenderId());
-        assertEquals("Is this still available?", msg.getMessage());
-        assertEquals(now, msg.getSentAt());
-
-        ChatMessageDto msgDto = new ChatMessageDto("Hello");
-        assertEquals("Hello", msgDto.getMessage());
-        msgDto.setMessage("Updated");
-        assertEquals("Updated", msgDto.getMessage());
-
-        ChatMessageDto emptyMsgDto = new ChatMessageDto();
-        emptyMsgDto.setMessage("Default");
-        assertEquals("Default", emptyMsgDto.getMessage());
-
-        ChatMessageResponse msgResp = new ChatMessageResponse(1L, 10L, 20L, "Hello", now);
-        assertEquals(1L, msgResp.getId());
-        assertEquals(10L, msgResp.getConversationId());
-        assertEquals(20L, msgResp.getSenderId());
-        assertEquals("Hello", msgResp.getMessage());
-        assertEquals(now, msgResp.getSentAt());
-
-        ChatMessageResponse emptyMsgResp = new ChatMessageResponse();
-        emptyMsgResp.setId(2L);
-        emptyMsgResp.setConversationId(11L);
-        emptyMsgResp.setSenderId(21L);
-        emptyMsgResp.setMessage("World");
-        emptyMsgResp.setSentAt(now);
-        assertEquals(2L, emptyMsgResp.getId());
-        assertEquals(11L, emptyMsgResp.getConversationId());
-        assertEquals(21L, emptyMsgResp.getSenderId());
-        assertEquals("World", emptyMsgResp.getMessage());
-        assertEquals(now, emptyMsgResp.getSentAt());
-
-        ConversationResponse convResp = new ConversationResponse(10L, 1L, 20L, 5L, now);
-        assertEquals(10L, convResp.getId());
-        assertEquals(1L, convResp.getListingId());
-        assertEquals(20L, convResp.getBuyerId());
-        assertEquals(5L, convResp.getSellerId());
-        assertEquals(now, convResp.getCreatedAt());
-
-        ConversationResponse emptyConvResp = new ConversationResponse();
-        emptyConvResp.setId(11L);
-        emptyConvResp.setListingId(2L);
-        emptyConvResp.setBuyerId(21L);
-        emptyConvResp.setSellerId(6L);
-        emptyConvResp.setCreatedAt(now);
-        assertEquals(11L, emptyConvResp.getId());
-        assertEquals(2L, emptyConvResp.getListingId());
-        assertEquals(21L, emptyConvResp.getBuyerId());
-        assertEquals(6L, emptyConvResp.getSellerId());
-        assertEquals(now, emptyConvResp.getCreatedAt());
-    }
-
-    @Test
-    @DisplayName("MarketplaceRequest entity and DTO tests")
-    void testMarketplaceRequestEntitiesAndDtos() throws Exception {
+    @DisplayName("MarketplaceRequest entity and DTO tests with all null and boundary branches")
+    void testMarketplaceRequestEntitiesAndDtos() {
         LocalDateTime now = LocalDateTime.now();
         MarketplaceRequest req = new MarketplaceRequest();
         req.setId(100L);
@@ -233,18 +179,31 @@ class MarketplaceDtoAndEntityTest {
         assertEquals(now, req.getCreatedAt());
         assertEquals(now, req.getUpdatedAt());
 
-        // Lifecycle callbacks
-        java.lang.reflect.Method onCreate = MarketplaceRequest.class.getDeclaredMethod("onCreate");
-        onCreate.setAccessible(true);
-        onCreate.invoke(req);
-        assertNotNull(req.getCreatedAt());
-        assertNotNull(req.getUpdatedAt());
-        assertEquals(MarketplaceRequestStatus.PENDING, req.getStatus());
+        // Lifecycle callbacks - Case 1: Null status and null requestedQuantity
+        MarketplaceRequest r1 = new MarketplaceRequest();
+        r1.onCreate();
+        assertNotNull(r1.getCreatedAt());
+        assertNotNull(r1.getUpdatedAt());
+        assertEquals(MarketplaceRequestStatus.PENDING, r1.getStatus());
+        assertEquals(1, r1.getRequestedQuantity());
 
-        java.lang.reflect.Method onUpdate = MarketplaceRequest.class.getDeclaredMethod("onUpdate");
-        onUpdate.setAccessible(true);
-        onUpdate.invoke(req);
-        assertNotNull(req.getUpdatedAt());
+        // Case 2: Pre-set status, and zero requestedQuantity
+        MarketplaceRequest r2 = new MarketplaceRequest();
+        r2.setStatus(MarketplaceRequestStatus.ACCEPTED);
+        r2.setRequestedQuantity(0);
+        r2.onCreate();
+        assertEquals(MarketplaceRequestStatus.ACCEPTED, r2.getStatus());
+        assertEquals(1, r2.getRequestedQuantity());
+
+        // Case 3: Positive requestedQuantity
+        MarketplaceRequest r3 = new MarketplaceRequest();
+        r3.setRequestedQuantity(4);
+        r3.onCreate();
+        assertEquals(4, r3.getRequestedQuantity());
+
+        // onUpdate callback
+        r1.onUpdate();
+        assertNotNull(r1.getUpdatedAt());
 
         MarketplaceRequestCreateDto createDto = new MarketplaceRequestCreateDto(1, "Pick up now");
         assertEquals(1, createDto.getRequestedQuantity());
@@ -293,23 +252,32 @@ class MarketplaceDtoAndEntityTest {
     }
 
     @Test
-    @DisplayName("Enums coverage")
+    @DisplayName("Verify all enum values for ListingCategory, ListingCondition, ListingStatus, MarketplaceRequestStatus")
     void testEnums() {
+        assertEquals(8, ListingCategory.values().length);
         assertEquals(ListingCategory.BOOKS, ListingCategory.valueOf("BOOKS"));
         assertEquals(ListingCategory.ELECTRONICS, ListingCategory.valueOf("ELECTRONICS"));
         assertEquals(ListingCategory.FURNITURE, ListingCategory.valueOf("FURNITURE"));
         assertEquals(ListingCategory.CLOTHING, ListingCategory.valueOf("CLOTHING"));
+        assertEquals(ListingCategory.STATIONERY, ListingCategory.valueOf("STATIONERY"));
+        assertEquals(ListingCategory.SPORTS, ListingCategory.valueOf("SPORTS"));
+        assertEquals(ListingCategory.ACCESSORIES, ListingCategory.valueOf("ACCESSORIES"));
         assertEquals(ListingCategory.OTHER, ListingCategory.valueOf("OTHER"));
 
+        assertEquals(5, ListingCondition.values().length);
         assertEquals(ListingCondition.NEW, ListingCondition.valueOf("NEW"));
         assertEquals(ListingCondition.LIKE_NEW, ListingCondition.valueOf("LIKE_NEW"));
         assertEquals(ListingCondition.GOOD, ListingCondition.valueOf("GOOD"));
         assertEquals(ListingCondition.FAIR, ListingCondition.valueOf("FAIR"));
+        assertEquals(ListingCondition.USED, ListingCondition.valueOf("USED"));
 
+        assertEquals(4, ListingStatus.values().length);
         assertEquals(ListingStatus.AVAILABLE, ListingStatus.valueOf("AVAILABLE"));
         assertEquals(ListingStatus.RESERVED, ListingStatus.valueOf("RESERVED"));
         assertEquals(ListingStatus.SOLD, ListingStatus.valueOf("SOLD"));
+        assertEquals(ListingStatus.REMOVED, ListingStatus.valueOf("REMOVED"));
 
+        assertEquals(4, MarketplaceRequestStatus.values().length);
         assertEquals(MarketplaceRequestStatus.PENDING, MarketplaceRequestStatus.valueOf("PENDING"));
         assertEquals(MarketplaceRequestStatus.ACCEPTED, MarketplaceRequestStatus.valueOf("ACCEPTED"));
         assertEquals(MarketplaceRequestStatus.REJECTED, MarketplaceRequestStatus.valueOf("REJECTED"));

@@ -12,6 +12,13 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 
+/**
+ * ============================================================================
+ * OPENAPI / SWAGGER CONFIGURATION
+ * ============================================================================
+ * Configures interactive Swagger documentation accessible at `/swagger-ui.html`.
+ * ============================================================================
+ */
 @Configuration
 public class OpenApiConfig {
 

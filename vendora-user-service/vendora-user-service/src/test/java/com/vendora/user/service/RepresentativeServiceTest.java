@@ -1,18 +1,18 @@
 package com.vendora.user.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -24,6 +24,14 @@ import com.vendora.user.entity.User;
 import com.vendora.user.repository.AppRepresentativeRepository;
 import com.vendora.user.repository.UserRepository;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: REPRESENTATIVE SERVICE BUSINESS LOGIC
+ * ============================================================================
+ * Tests representative application submission, review, approval/rejection transitions,
+ * role promotion, and lookups.
+ * ============================================================================
+ */
 class RepresentativeServiceTest {
 
     private AppRepresentativeRepository representativeRepository;
@@ -38,6 +46,7 @@ class RepresentativeServiceTest {
     }
 
     @Test
+    @DisplayName("apply - Success with request body")
     void testApplySuccess() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(new User()));
         when(representativeRepository.existsByUserId(1L)).thenReturn(false);
@@ -57,6 +66,25 @@ class RepresentativeServiceTest {
     }
 
     @Test
+    @DisplayName("apply - Success with null request defaults reason to null")
+    void testApply_NullRequest() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(new User()));
+        when(representativeRepository.existsByUserId(1L)).thenReturn(false);
+
+        when(representativeRepository.save(any(AppRepresentative.class))).thenAnswer(invocation -> {
+            AppRepresentative r = invocation.getArgument(0);
+            r.setId(11L);
+            return r;
+        });
+
+        RepresentativeResponse resp = representativeService.apply(1L, null);
+        assertNotNull(resp);
+        assertEquals(11L, resp.getId());
+        assertNull(resp.getReason());
+    }
+
+    @Test
+    @DisplayName("apply - UserNotFound throws 404")
     void testApplyUserNotFound() {
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
 
@@ -66,6 +94,7 @@ class RepresentativeServiceTest {
     }
 
     @Test
+    @DisplayName("apply - Already exists throws 409 CONFLICT")
     void testApplyAlreadyExists() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(new User()));
         when(representativeRepository.existsByUserId(1L)).thenReturn(true);
@@ -76,6 +105,7 @@ class RepresentativeServiceTest {
     }
 
     @Test
+    @DisplayName("review - Approve promotes user to APP_REPRESENTATIVE role")
     void testReviewApprove() {
         AppRepresentative rep = new AppRepresentative();
         rep.setId(10L);
@@ -98,6 +128,39 @@ class RepresentativeServiceTest {
     }
 
     @Test
+    @DisplayName("review - ACCEPTED normalizes to APPROVED")
+    void testReviewAccepted() {
+        AppRepresentative rep = new AppRepresentative();
+        rep.setId(10L);
+        rep.setUserId(2L);
+        rep.setApprovalStatus("PENDING");
+
+        when(representativeRepository.findById(10L)).thenReturn(Optional.of(rep));
+        when(userRepository.findById(2L)).thenReturn(Optional.empty()); // User empty branch test
+        when(representativeRepository.save(any(AppRepresentative.class))).thenAnswer(i -> i.getArgument(0));
+
+        RepresentativeResponse resp = representativeService.review(10L, 999L, "ACCEPTED");
+        assertEquals("APPROVED", resp.getApprovalStatus());
+    }
+
+    @Test
+    @DisplayName("review - Lookup by userId fallback when not found by id")
+    void testReview_FallbackToUserId() {
+        AppRepresentative rep = new AppRepresentative();
+        rep.setId(10L);
+        rep.setUserId(2L);
+        rep.setApprovalStatus("PENDING");
+
+        when(representativeRepository.findById(2L)).thenReturn(Optional.empty());
+        when(representativeRepository.findByUserId(2L)).thenReturn(Optional.of(rep));
+        when(representativeRepository.save(any(AppRepresentative.class))).thenAnswer(i -> i.getArgument(0));
+
+        RepresentativeResponse resp = representativeService.review(2L, 999L, "REJECTED");
+        assertEquals("REJECTED", resp.getApprovalStatus());
+    }
+
+    @Test
+    @DisplayName("review - Reject leaves user role unchanged")
     void testReviewReject() {
         AppRepresentative rep = new AppRepresentative();
         rep.setId(10L);
@@ -112,13 +175,30 @@ class RepresentativeServiceTest {
     }
 
     @Test
+    @DisplayName("review - Invalid status or null throws 400 BAD_REQUEST")
     void testReviewInvalidStatus() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        ResponseStatusException ex1 = assertThrows(ResponseStatusException.class,
                 () -> representativeService.review(10L, 999L, "INVALID_STATUS"));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, ex1.getStatusCode());
+
+        ResponseStatusException ex2 = assertThrows(ResponseStatusException.class,
+                () -> representativeService.review(10L, 999L, null));
+        assertEquals(HttpStatus.BAD_REQUEST, ex2.getStatusCode());
     }
 
     @Test
+    @DisplayName("review - NotFound throws 404")
+    void testReviewNotFound() {
+        when(representativeRepository.findById(99L)).thenReturn(Optional.empty());
+        when(representativeRepository.findByUserId(99L)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> representativeService.review(99L, 999L, "APPROVED"));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("getByUserId - Success")
     void testGetByUserIdSuccess() {
         AppRepresentative rep = new AppRepresentative();
         rep.setId(10L);
@@ -132,6 +212,17 @@ class RepresentativeServiceTest {
     }
 
     @Test
+    @DisplayName("getByUserId - NotFound throws 404")
+    void testGetByUserIdNotFound() {
+        when(representativeRepository.findByUserId(999L)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> representativeService.getByUserId(999L));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("getAll - Success")
     void testGetAll() {
         AppRepresentative rep = new AppRepresentative();
         rep.setId(1L);

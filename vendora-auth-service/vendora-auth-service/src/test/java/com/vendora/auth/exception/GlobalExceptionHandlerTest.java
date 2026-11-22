@@ -1,17 +1,17 @@
 package com.vendora.auth.exception;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
 import java.time.LocalDateTime;
 import java.util.Collections;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -20,6 +20,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: GLOBAL EXCEPTION HANDLER
+ * ============================================================================
+ * Tests error mapping, null reason/message fallbacks, custom status resolution,
+ * and ErrorResponse formatting.
+ * ============================================================================
+ */
 class GlobalExceptionHandlerTest {
 
     private GlobalExceptionHandler handler;
@@ -33,8 +41,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("handleResponseStatus - should return mapped error response")
-    void handleResponseStatus_Test() {
+    @DisplayName("handleResponseStatus - should return mapped error response with reason")
+    void handleResponseStatus_WithReason() {
         ResponseStatusException ex = new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
 
         ResponseEntity<ErrorResponse> response = handler.handleResponseStatus(ex, request);
@@ -44,6 +52,31 @@ class GlobalExceptionHandlerTest {
         assertEquals(401, response.getBody().getStatus());
         assertEquals("Invalid credentials", response.getBody().getMessage());
         assertEquals("/api/auth/login", response.getBody().getPath());
+    }
+
+    @Test
+    @DisplayName("handleResponseStatus - fallback when reason is null")
+    void handleResponseStatus_NullReason() {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.BAD_REQUEST);
+
+        ResponseEntity<ErrorResponse> response = handler.handleResponseStatus(ex, request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(400, response.getBody().getStatus());
+        assertNotNull(response.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("handleResponseStatus - fallback when status code is unresolved/custom")
+    void handleResponseStatus_UnresolvedStatus() {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatusCode.valueOf(499), "Custom Error");
+
+        ResponseEntity<ErrorResponse> response = handler.handleResponseStatus(ex, request);
+
+        assertEquals(499, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        assertEquals("Error", response.getBody().getError());
     }
 
     @Test
@@ -76,7 +109,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("handleGeneralException - should return internal server error")
+    @DisplayName("handleGeneralException - should return internal server error with message")
     void handleGeneralException_Test() {
         Exception ex = new RuntimeException("Database timeout");
 
@@ -85,6 +118,18 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals("Database timeout", response.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("handleGeneralException - fallback message when message is null")
+    void handleGeneralException_NullMessage() {
+        Exception ex = new RuntimeException((String) null);
+
+        ResponseEntity<ErrorResponse> response = handler.handleGeneralException(ex, request);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("An unexpected server error occurred", response.getBody().getMessage());
     }
 
     @Test

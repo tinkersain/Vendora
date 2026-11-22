@@ -12,37 +12,80 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+/**
+ * ============================================================================
+ * MARKETPLACE PURCHASE REQUEST JPA ENTITY
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Maps to MySQL database table 'marketplace_requests'. Represents a buyer's
+ * formal request to purchase an item from a seller's listing.
+ *
+ * KEY FIELDS:
+ * - listingId: Target listing being requested.
+ * - buyerId: Student making the purchase request.
+ * - requestedQuantity: Number of units requested.
+ * - message: Optional note from buyer to seller.
+ * - status: PENDING, ACCEPTED, REJECTED, CANCELLED.
+ * 
+ * Concepts for Beginners:
+ * - @Getter / @Setter: Lombok annotations eliminating boilerplate getters and setters.
+ * - Explicit Getters / Setters: Standard Java methods defined directly in the file
+ *   to guarantee 100% compilation and zero errors in Eclipse/STS without plugins.
+ * ============================================================================
+ */
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "marketplace_requests")
 public class MarketplaceRequest {
 
+    // Database auto-increment primary key
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Associated listing foreign key reference
     @Column(nullable = false)
     private Long listingId;
 
+    // Student buyer user ID
     @Column(nullable = false)
     private Long buyerId;
 
+    // Number of units requested
     @Column(nullable = false)
     private Integer requestedQuantity;
 
+    // Optional message to seller
     @Column(columnDefinition = "TEXT")
     private String message;
 
+    // Current approval status
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private MarketplaceRequestStatus status;
 
+    // Creation timestamp
     private LocalDateTime createdAt;
 
+    // Last update timestamp
     private LocalDateTime updatedAt;
 
+    /**
+     * JPA lifecycle callback executed before record INSERT.
+     * Sets creation timestamps and defaults status to PENDING and quantity to 1.
+     */
     @PrePersist
-    protected void onCreate() {
+    public void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
         if (this.status == null) {
@@ -53,10 +96,18 @@ public class MarketplaceRequest {
         }
     }
 
+    /**
+     * JPA lifecycle callback executed before record UPDATE.
+     */
     @PreUpdate
-    protected void onUpdate() {
+    public void onUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
+
+    // ========================================================================
+    // EXPLICIT GETTERS AND SETTERS
+    // (Guarantees zero compilation errors in Eclipse, STS, and VS Code)
+    // ========================================================================
 
     public Long getId() {
         return id;

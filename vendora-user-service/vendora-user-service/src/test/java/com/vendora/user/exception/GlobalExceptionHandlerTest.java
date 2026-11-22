@@ -1,14 +1,17 @@
 package com.vendora.user.exception;
 
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -17,71 +20,112 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: GLOBAL EXCEPTION HANDLER
+ * ============================================================================
+ * Tests error handling, null reason/message fallbacks, custom status resolution,
+ * and ErrorResponse formatting for the User Service.
+ * ============================================================================
+ */
 class GlobalExceptionHandlerTest {
 
-    private GlobalExceptionHandler exceptionHandler;
+    private GlobalExceptionHandler handler;
     private HttpServletRequest request;
 
     @BeforeEach
     void setUp() {
-        exceptionHandler = new GlobalExceptionHandler();
+        handler = new GlobalExceptionHandler();
         request = mock(HttpServletRequest.class);
-        when(request.getRequestURI()).thenReturn("/api/users/test");
+        when(request.getRequestURI()).thenReturn("/api/users/profile");
     }
 
     @Test
-    void testHandleResponseStatusException() {
+    @DisplayName("handleResponseStatus - should return mapped error response with reason")
+    void handleResponseStatus_WithReason() {
         ResponseStatusException ex = new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
-        ResponseEntity<ErrorResponse> response = exceptionHandler.handleResponseStatus(ex, request);
+
+        ResponseEntity<ErrorResponse> response = handler.handleResponseStatus(ex, request);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(404, response.getBody().getStatus());
         assertEquals("User not found", response.getBody().getMessage());
-        assertEquals("/api/users/test", response.getBody().getPath());
+        assertEquals("/api/users/profile", response.getBody().getPath());
     }
 
     @Test
-    void testHandleMethodArgumentNotValidException() {
-        MethodArgumentNotValidException ex = mock(MethodArgumentNotValidException.class);
-        BindingResult bindingResult = mock(BindingResult.class);
-        FieldError fieldError = new FieldError("userDto", "email", "Email is required");
+    @DisplayName("handleResponseStatus - fallback when reason is null")
+    void handleResponseStatus_NullReason() {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.BAD_REQUEST);
 
-        when(ex.getBindingResult()).thenReturn(bindingResult);
-        when(bindingResult.getFieldErrors()).thenReturn(List.of(fieldError));
-
-        ResponseEntity<ErrorResponse> response = exceptionHandler.handleValidationErrors(ex, request);
+        ResponseEntity<ErrorResponse> response = handler.handleResponseStatus(ex, request);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertNotNull(response.getBody());
         assertEquals(400, response.getBody().getStatus());
-        assertEquals("email: Email is required", response.getBody().getMessage());
+        assertNotNull(response.getBody().getMessage());
     }
 
     @Test
-    void testHandleIllegalArgumentException() {
-        IllegalArgumentException ex = new IllegalArgumentException("Invalid input parameter");
-        ResponseEntity<ErrorResponse> response = exceptionHandler.handleIllegalArgument(ex, request);
+    @DisplayName("handleResponseStatus - fallback when status code is unresolved/custom")
+    void handleResponseStatus_UnresolvedStatus() {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatusCode.valueOf(499), "Custom Error");
+
+        ResponseEntity<ErrorResponse> response = handler.handleResponseStatus(ex, request);
+
+        assertEquals(499, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        assertEquals("Error", response.getBody().getError());
+    }
+
+    @Test
+    @DisplayName("handleValidationErrors - should return bad request with combined field errors")
+    void handleValidationErrors_Test() {
+        MethodArgumentNotValidException ex = mock(MethodArgumentNotValidException.class);
+        BindingResult bindingResult = mock(BindingResult.class);
+        FieldError fieldError = new FieldError("userRegistrationRequest", "email", "Invalid email format");
+
+        when(ex.getBindingResult()).thenReturn(bindingResult);
+        when(bindingResult.getFieldErrors()).thenReturn(Collections.singletonList(fieldError));
+
+        ResponseEntity<ErrorResponse> response = handler.handleValidationErrors(ex, request);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals("Invalid input parameter", response.getBody().getMessage());
+        assertEquals("email: Invalid email format", response.getBody().getMessage());
     }
 
     @Test
-    void testHandleGeneralException() {
-        Exception ex = new RuntimeException("Database error");
-        ResponseEntity<ErrorResponse> response = exceptionHandler.handleGeneralException(ex, request);
+    @DisplayName("handleIllegalArgument - should return bad request")
+    void handleIllegalArgument_Test() {
+        IllegalArgumentException ex = new IllegalArgumentException("Illegal argument supplied");
+
+        ResponseEntity<ErrorResponse> response = handler.handleIllegalArgument(ex, request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("Illegal argument supplied", response.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("handleGeneralException - should return internal server error with message")
+    void handleGeneralException_Test() {
+        Exception ex = new RuntimeException("Database timeout");
+
+        ResponseEntity<ErrorResponse> response = handler.handleGeneralException(ex, request);
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals("Database error", response.getBody().getMessage());
+        assertEquals("Database timeout", response.getBody().getMessage());
     }
 
     @Test
-    void testHandleGeneralExceptionWithNullMessage() {
-        Exception ex = new NullPointerException();
-        ResponseEntity<ErrorResponse> response = exceptionHandler.handleGeneralException(ex, request);
+    @DisplayName("handleGeneralException - fallback message when message is null")
+    void handleGeneralException_NullMessage() {
+        Exception ex = new RuntimeException((String) null);
+
+        ResponseEntity<ErrorResponse> response = handler.handleGeneralException(ex, request);
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertNotNull(response.getBody());
@@ -89,16 +133,25 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void testErrorResponseGettersAndSetters() {
-        ErrorResponse res = new ErrorResponse();
-        res.setStatus(200);
-        res.setError("OK");
-        res.setMessage("Success");
-        res.setPath("/test");
+    @DisplayName("ErrorResponse - getters, setters and constructors")
+    void testErrorResponseDto() {
+        LocalDateTime now = LocalDateTime.now();
+        ErrorResponse err = new ErrorResponse(now, 400, "Bad Request", "Detail message", "/test");
 
-        assertEquals(200, res.getStatus());
-        assertEquals("OK", res.getError());
-        assertEquals("Success", res.getMessage());
-        assertEquals("/test", res.getPath());
+        assertEquals(now, err.getTimestamp());
+        assertEquals(400, err.getStatus());
+        assertEquals("Bad Request", err.getError());
+        assertEquals("Detail message", err.getMessage());
+        assertEquals("/test", err.getPath());
+
+        ErrorResponse empty = new ErrorResponse();
+        empty.setTimestamp(now);
+        empty.setStatus(500);
+        empty.setError("Server Error");
+        empty.setMessage("Oops");
+        empty.setPath("/path");
+
+        assertEquals(500, empty.getStatus());
+        assertEquals("Server Error", empty.getError());
     }
 }

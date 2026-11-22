@@ -1,15 +1,16 @@
 package com.vendora.auth.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
-
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,13 @@ import com.vendora.auth.dto.LoginResponse;
 import com.vendora.auth.dto.TokenValidationResponse;
 import com.vendora.auth.service.AuthService;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: AUTHENTICATION REST CONTROLLER
+ * ============================================================================
+ * Tests HTTP login requests and token validation endpoints.
+ * ============================================================================
+ */
 @ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
 
@@ -58,7 +66,7 @@ class AuthControllerTest {
         ResponseEntity<TokenValidationResponse> response = authController.validateToken("Bearer valid-token");
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(true, response.getBody().isValid());
+        assertTrue(response.getBody().isValid());
         assertEquals(1L, response.getBody().getUserId());
     }
 
@@ -71,6 +79,6 @@ class AuthControllerTest {
         ResponseEntity<TokenValidationResponse> response = authController.validateToken("Bearer invalid-token");
 
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
-        assertEquals(false, response.getBody().isValid());
+        assertFalse(response.getBody().isValid());
     }
 }

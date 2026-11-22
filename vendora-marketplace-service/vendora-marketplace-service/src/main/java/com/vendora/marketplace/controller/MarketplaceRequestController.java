@@ -14,27 +14,43 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import jakarta.validation.Valid;
-
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-
 import com.vendora.marketplace.dto.MarketplaceRequestCreateDto;
 import com.vendora.marketplace.dto.MarketplaceRequestResponse;
 import com.vendora.marketplace.entity.MarketplaceRequestStatus;
 import com.vendora.marketplace.service.MarketplaceRequestService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+
+/**
+ * ============================================================================
+ * MARKETPLACE PURCHASE REQUEST REST CONTROLLER
+ * ============================================================================
+ * 
+ * ROLE & PURPOSE:
+ * ----------------------------------------------------------------------------
+ * Exposes RESTful HTTP endpoints for buyers submitting purchase requests for
+ * marketplace listings and sellers approving or rejecting requests.
+ * ============================================================================
+ */
 @RestController
 @RequestMapping("/api/listings")
+@Tag(name = "Marketplace Request Controller", description = "Endpoints for buyer purchase requests and seller approval workflows")
 public class MarketplaceRequestController {
 
     private final MarketplaceRequestService requestService;
 
+    // Constructor injection of service dependency
     public MarketplaceRequestController(MarketplaceRequestService requestService) {
         this.requestService = requestService;
     }
 
-    // 1. Buyer submits request for a listing
+    /**
+     * POST /api/listings/{listingId}/requests
+     * Buyer submits a purchase request for a listing.
+     */
     @Operation(summary = "Buyer submits request for a listing (Uses login token)")
     @PostMapping("/{listingId}/requests")
     public ResponseEntity<MarketplaceRequestResponse> createRequest(
@@ -48,7 +64,10 @@ public class MarketplaceRequestController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    // 2. Seller views requests for their listing
+    /**
+     * GET /api/listings/{listingId}/requests
+     * Seller views all requests submitted for their listing.
+     */
     @Operation(summary = "Seller views requests for their listing")
     @GetMapping("/{listingId}/requests")
     public ResponseEntity<List<MarketplaceRequestResponse>> getRequestsForListing(
@@ -60,7 +79,10 @@ public class MarketplaceRequestController {
         return ResponseEntity.ok(requestService.getRequestsForListing(listingId, effectiveSellerId));
     }
 
-    // 3. Buyer views all requests they created
+    /**
+     * GET /api/listings/requests/my
+     * Buyer views all requests they have created across all listings.
+     */
     @Operation(summary = "Buyer views all requests they created")
     @GetMapping("/requests/my")
     public ResponseEntity<List<MarketplaceRequestResponse>> getMyRequests(
@@ -71,7 +93,10 @@ public class MarketplaceRequestController {
         return ResponseEntity.ok(requestService.getMyRequests(effectiveBuyerId));
     }
 
-    // 4. Seller updates request status (ACCEPTED, REJECTED)
+    /**
+     * PATCH /api/listings/requests/{requestId}/status
+     * Seller updates request status (ACCEPTED or REJECTED).
+     */
     @Operation(summary = "Seller updates request status (ACCEPTED, REJECTED)")
     @PatchMapping("/requests/{requestId}/status")
     public ResponseEntity<MarketplaceRequestResponse> updateRequestStatus(
@@ -84,7 +109,10 @@ public class MarketplaceRequestController {
         return ResponseEntity.ok(requestService.updateRequestStatus(requestId, effectiveSellerId, status));
     }
 
-    // 5. Buyer cancels their request
+    /**
+     * PATCH /api/listings/requests/{requestId}/cancel
+     * Buyer cancels their own pending purchase request.
+     */
     @Operation(summary = "Buyer cancels their request")
     @PatchMapping("/requests/{requestId}/cancel")
     public ResponseEntity<MarketplaceRequestResponse> cancelRequest(

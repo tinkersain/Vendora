@@ -23,6 +23,14 @@ import com.vendora.user.dto.RepresentativeApplicationRequest;
 import com.vendora.user.dto.RepresentativeResponse;
 import com.vendora.user.service.RepresentativeService;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: CAMPUS REPRESENTATIVE CONTROLLER
+ * ============================================================================
+ * Tests representative application submission, review, approval/rejection permissions,
+ * and listing all applications.
+ * ============================================================================
+ */
 @ExtendWith(MockitoExtension.class)
 class RepresentativeControllerTest {
 

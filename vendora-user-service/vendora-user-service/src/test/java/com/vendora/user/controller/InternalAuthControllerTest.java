@@ -16,6 +16,13 @@ import org.springframework.web.server.ResponseStatusException;
 import com.vendora.user.dto.AuthUserDetailsResponse;
 import com.vendora.user.service.UserService;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: INTERNAL AUTH REST CONTROLLER
+ * ============================================================================
+ * Tests internal Feign endpoint access, secret header validation, and credential retrieval.
+ * ============================================================================
+ */
 @ExtendWith(MockitoExtension.class)
 class InternalAuthControllerTest {
 

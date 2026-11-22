@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
@@ -19,6 +20,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: GLOBAL EXCEPTION HANDLER
+ * ============================================================================
+ * Tests error handling, status resolution, null reason/message fallbacks, and
+ * standardized ErrorResponse DTO fields.
+ * ============================================================================
+ */
 class GlobalExceptionHandlerTest {
 
     private GlobalExceptionHandler exceptionHandler;
@@ -32,8 +41,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("handleResponseStatus - returns correct error response")
-    void testHandleResponseStatus() {
+    @DisplayName("handleResponseStatus - returns correct error response with reason")
+    void testHandleResponseStatus_WithReason() {
         ResponseStatusException ex = new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found");
         ResponseEntity<ErrorResponse> response = exceptionHandler.handleResponseStatus(ex, request);
 
@@ -45,7 +54,30 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("handleValidationErrors - returns 400 Bad Request")
+    @DisplayName("handleResponseStatus - fallback when reason is null")
+    void testHandleResponseStatus_NullReason() {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        ResponseEntity<ErrorResponse> response = exceptionHandler.handleResponseStatus(ex, request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals(400, response.getBody().getStatus());
+        assertNotNull(response.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("handleResponseStatus - fallback when status is custom/unresolved")
+    void testHandleResponseStatus_UnresolvedStatus() {
+        ResponseStatusException ex = new ResponseStatusException(HttpStatusCode.valueOf(499), "Custom Error");
+        ResponseEntity<ErrorResponse> response = exceptionHandler.handleResponseStatus(ex, request);
+
+        assertEquals(499, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        assertEquals("Error", response.getBody().getError());
+    }
+
+    @Test
+    @DisplayName("handleValidationErrors - returns 400 Bad Request with field errors")
     void testHandleValidationErrors() {
         MethodArgumentNotValidException ex = mock(MethodArgumentNotValidException.class);
         BindingResult bindingResult = mock(BindingResult.class);
@@ -72,13 +104,23 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("handleGeneralException - returns 500 Internal Server Error")
+    @DisplayName("handleGeneralException - returns 500 with custom message")
     void testHandleGeneralException() {
         Exception ex = new RuntimeException("Gateway connection failed");
         ResponseEntity<ErrorResponse> response = exceptionHandler.handleGeneralException(ex, request);
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertEquals("Gateway connection failed", response.getBody().getMessage());
+    }
+
+    @Test
+    @DisplayName("handleGeneralException - returns 500 with fallback message when message is null")
+    void testHandleGeneralException_NullMessage() {
+        Exception ex = new RuntimeException((String) null);
+        ResponseEntity<ErrorResponse> response = exceptionHandler.handleGeneralException(ex, request);
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertEquals("An unexpected server error occurred", response.getBody().getMessage());
     }
 
     @Test

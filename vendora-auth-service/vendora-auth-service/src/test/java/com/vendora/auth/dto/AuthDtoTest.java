@@ -27,7 +27,7 @@ class AuthDtoTest {
     }
 
     @Test
-    @DisplayName("LoginResponse - getters, constructor")
+    @DisplayName("LoginResponse - getters, setters, constructor")
     void testLoginResponse() {
         LoginResponse resp = new LoginResponse("token123", 10L, "user@campus.edu", "STUDENT", 3600L);
 
@@ -37,6 +37,21 @@ class AuthDtoTest {
         assertEquals("user@campus.edu", resp.getEmail());
         assertEquals("STUDENT", resp.getRole());
         assertEquals(3600L, resp.getExpiresIn());
+
+        LoginResponse custom = new LoginResponse();
+        custom.setAccessToken("token456");
+        custom.setTokenType("Bearer");
+        custom.setUserId(20L);
+        custom.setEmail("custom@campus.edu");
+        custom.setRole("ADMIN");
+        custom.setExpiresIn(7200L);
+
+        assertEquals("token456", custom.getAccessToken());
+        assertEquals("Bearer", custom.getTokenType());
+        assertEquals(20L, custom.getUserId());
+        assertEquals("custom@campus.edu", custom.getEmail());
+        assertEquals("ADMIN", custom.getRole());
+        assertEquals(7200L, custom.getExpiresIn());
     }
 
     @Test
@@ -83,5 +98,12 @@ class AuthDtoTest {
         assertEquals("hashed_pwd", details.getPasswordHash());
         assertEquals("MAINTENANCE_STAFF", details.getRole());
         assertEquals("ACTIVE", details.getAccountStatus());
+
+        AuthUserDetails details2 = new AuthUserDetails(200L, "dean@campus.edu", "hash123", "ADMIN", "ACTIVE");
+        assertEquals(200L, details2.getId());
+        assertEquals("dean@campus.edu", details2.getEmail());
+        assertEquals("hash123", details2.getPasswordHash());
+        assertEquals("ADMIN", details2.getRole());
+        assertEquals("ACTIVE", details2.getAccountStatus());
     }
 }

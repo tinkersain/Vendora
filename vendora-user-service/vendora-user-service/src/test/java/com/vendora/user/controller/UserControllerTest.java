@@ -1,18 +1,18 @@
 package com.vendora.user.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +25,14 @@ import com.vendora.user.entity.AccountStatus;
 import com.vendora.user.entity.Role;
 import com.vendora.user.service.UserService;
 
+/**
+ * ============================================================================
+ * UNIT TESTS: USER REST CONTROLLER
+ * ============================================================================
+ * Tests user registration, profile queries, privacy masking, status updates,
+ * and role management.
+ * ============================================================================
+ */
 @ExtendWith(MockitoExtension.class)
 class UserControllerTest {
 
@@ -102,6 +110,18 @@ class UserControllerTest {
     }
 
     @Test
+    @DisplayName("getUserById - Self should see full unmasked profile")
+    void getUserById_Self() {
+        when(userService.getUserById(10L)).thenReturn(sampleUser);
+
+        ResponseEntity<UserResponse> resp = userController.getUserById(10L, 10L, "STUDENT");
+
+        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        assertNotNull(resp.getBody().getPhone());
+        assertEquals("9876543210", resp.getBody().getPhone());
+    }
+
+    @Test
     @DisplayName("getUserById - Other student should see masked profile (phone null)")
     void getUserById_OtherStudent() {
         when(userService.getUserById(10L)).thenReturn(sampleUser);
@@ -111,6 +131,17 @@ class UserControllerTest {
         assertEquals(HttpStatus.OK, resp.getStatusCode());
         assertNull(resp.getBody().getPhone());
         assertNull(resp.getBody().getRegistrationNumber());
+    }
+
+    @Test
+    @DisplayName("getUserById - Null currentUserId should see masked profile")
+    void getUserById_NullCurrentUser() {
+        when(userService.getUserById(10L)).thenReturn(sampleUser);
+
+        ResponseEntity<UserResponse> resp = userController.getUserById(10L, null, "STUDENT");
+
+        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        assertNull(resp.getBody().getPhone());
     }
 
     @Test

@@ -12,6 +12,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * ============================================================================
+ * GLOBAL EXCEPTION HANDLER
+ * ============================================================================
+ * Centralized exception handling advice for the User Service.
+ * Catches unhandled exceptions from controllers and formats them into
+ * standard ErrorResponse JSON bodies.
+ * ============================================================================
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

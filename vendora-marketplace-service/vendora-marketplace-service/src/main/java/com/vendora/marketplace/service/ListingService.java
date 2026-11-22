@@ -15,19 +15,40 @@ import com.vendora.marketplace.entity.ListingCategory;
 import com.vendora.marketplace.entity.ListingStatus;
 import com.vendora.marketplace.repository.ListingRepository;
 
+/**
+ * ============================================================================
+ * MARKETPLACE LISTING SERVICE LAYER
+ * ============================================================================
+ * 
+ * ROLE & BUSINESS LOGIC:
+ * ----------------------------------------------------------------------------
+ * Implements catalog business rules for student item listings:
+ * 1. Creation: Records listing details with inventory defaults.
+ * 2. Search & Retrieval: Multi-field keyword search across active listings.
+ * 3. Modifications: Validates seller ownership before update or status changes.
+ * 4. Status Progression: Restricts state transitions to valid target states.
+ * 5. Deletion: Enforces that only the creator seller may delete a listing.
+ * ============================================================================
+ */
 @Service
 public class ListingService {
 
     private final ListingRepository listingRepository;
 
+    // Constructor injection of repository dependency
     public ListingService(ListingRepository listingRepository) {
         this.listingRepository = listingRepository;
     }
 
-    // 1. Create a new listing
+    /**
+     * Creates a new marketplace listing.
+     *
+     * @param request Validated listing payload
+     * @param authenticatedSellerId Seller ID derived from gateway authentication
+     * @return Created listing response DTO
+     */
     @Transactional
     public ListingResponse createListing(ListingRequest request, Long authenticatedSellerId) {
-
         Listing listing = new Listing();
 
         listing.setTitle(request.getTitle().trim());
@@ -38,48 +59,62 @@ public class ListingService {
         listing.setCondition(request.getCondition());
         listing.setStatus(ListingStatus.AVAILABLE);
 
-        // Derive seller ID from trusted authenticated user context
+        // Derive seller ID from trusted authenticated user context or payload fallback
         listing.setSellerId(authenticatedSellerId != null ? authenticatedSellerId : request.getSellerId());
         listing.setImageUrl(request.getImageUrl());
 
         Listing savedListing = listingRepository.save(listing);
-
         return mapToResponse(savedListing);
     }
 
-    // 2. Retrieve all active listings
+    /**
+     * Retrieves all available/active listings on campus.
+     *
+     * @return List of available listing response DTOs
+     */
     @Transactional(readOnly = true)
     public List<ListingResponse> getAllListings() {
-
         return listingRepository.findByStatus(ListingStatus.AVAILABLE)
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
-    // 3. Retrieve listing by ID
+    /**
+     * Retrieves listing by its primary key ID.
+     *
+     * @param id Listing ID
+     * @return Detailed listing response
+     */
     @Transactional(readOnly = true)
     public ListingResponse getListingById(Long id) {
-
         Listing listing = findListingOrThrow(id);
-
         return mapToResponse(listing);
     }
 
-    // 4. Retrieve listings by seller
+    /**
+     * Retrieves all listings created by a specific seller.
+     *
+     * @param sellerId Seller user ID
+     * @return List of seller listings
+     */
     @Transactional(readOnly = true)
     public List<ListingResponse> getListingsBySeller(Long sellerId) {
-
         return listingRepository.findBySellerId(sellerId)
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
-    // 5. Search listings across title, description, and category
+    /**
+     * Searches active listings across title, description, and category.
+     *
+     * @param keyword Search query string
+     * @return List of matching listings
+     */
     @Transactional(readOnly = true)
     public List<ListingResponse> searchListings(String keyword) {
-
+        // Enforce non-empty search keyword
         if (keyword == null || keyword.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -92,11 +127,14 @@ public class ListingService {
                 .toList();
     }
 
-    // 6. Filter listings by category
+    /**
+     * Filters available listings by category.
+     *
+     * @param category Listing category enum
+     * @return List of listings matching category
+     */
     @Transactional(readOnly = true)
-    public List<ListingResponse> getListingsByCategory(
-            ListingCategory category) {
-
+    public List<ListingResponse> getListingsByCategory(ListingCategory category) {
         return listingRepository.findByCategoryAndStatus(
                         category,
                         ListingStatus.AVAILABLE)
@@ -105,7 +143,14 @@ public class ListingService {
                 .toList();
     }
 
-    // 7. Update an existing listing
+    /**
+     * Updates an existing listing (restricted to listing owner).
+     *
+     * @param listingId Listing ID
+     * @param sellerId Current seller ID
+     * @param request Update details
+     * @return Updated listing response
+     */
     @Transactional
     public ListingResponse updateListing(
             Long listingId,
@@ -114,8 +159,10 @@ public class ListingService {
 
         Listing listing = findListingOrThrow(listingId);
 
+        // Security check: Only the seller may edit the listing
         verifyOwnership(listing, sellerId);
 
+        // Only AVAILABLE listings can be updated
         if (listing.getStatus() != ListingStatus.AVAILABLE) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -133,11 +180,17 @@ public class ListingService {
         listing.setImageUrl(request.getImageUrl());
 
         Listing updatedListing = listingRepository.save(listing);
-
         return mapToResponse(updatedListing);
     }
 
-    // 8. Change listing status
+    /**
+     * Changes listing lifecycle status.
+     *
+     * @param listingId Listing ID
+     * @param sellerId Current seller ID
+     * @param newStatus Target status
+     * @return Updated listing response
+     */
     @Transactional
     public ListingResponse updateListingStatus(
             Long listingId,
@@ -148,12 +201,14 @@ public class ListingService {
 
         verifyOwnership(listing, sellerId);
 
+        // If listing is not AVAILABLE, the only allowed status transition is to REMOVED
         if (listing.getStatus() != ListingStatus.AVAILABLE && newStatus != ListingStatus.REMOVED) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Only available listings can change status");
         }
 
+        // Validate permitted target status values
         if (newStatus != ListingStatus.AVAILABLE
                 && newStatus != ListingStatus.RESERVED
                 && newStatus != ListingStatus.SOLD
@@ -165,35 +220,41 @@ public class ListingService {
         }
 
         listing.setStatus(newStatus);
-
         Listing updatedListing = listingRepository.save(listing);
-
         return mapToResponse(updatedListing);
     }
 
-    // 9. Delete a listing
+    /**
+     * Deletes a listing from the catalog.
+     *
+     * @param listingId Listing ID
+     * @param sellerId Current seller ID
+     */
     @Transactional
     public void deleteListing(Long listingId, Long sellerId) {
-
         Listing listing = findListingOrThrow(listingId);
-
         verifyOwnership(listing, sellerId);
-
         listingRepository.delete(listing);
     }
 
-    // Helper method: Find listing or throw 404
-    public Listing findListingOrThrow(Long listingId) {
+    // ========================================================================
+    // HELPER METHODS
+    // ========================================================================
 
+    /**
+     * Locates listing by ID or throws 404 NOT_FOUND.
+     */
+    public Listing findListingOrThrow(Long listingId) {
         return listingRepository.findById(listingId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Listing not found with ID: " + listingId));
     }
 
-    // Helper method: Verify listing ownership
+    /**
+     * Verifies that the seller ID matches the listing owner.
+     */
     private void verifyOwnership(Listing listing, Long sellerId) {
-
         if (!listing.getSellerId().equals(sellerId)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -201,11 +262,11 @@ public class ListingService {
         }
     }
 
-    // Convert Entity into Response DTO
+    /**
+     * Maps database Listing entity into a clean ListingResponse DTO.
+     */
     public ListingResponse mapToResponse(Listing listing) {
-
         ListingResponse response = new ListingResponse();
-
         response.setId(listing.getId());
         response.setTitle(listing.getTitle());
         response.setDescription(listing.getDescription());
@@ -218,7 +279,6 @@ public class ListingService {
         response.setImageUrl(listing.getImageUrl());
         response.setCreatedAt(listing.getCreatedAt());
         response.setUpdatedAt(listing.getUpdatedAt());
-
         return response;
     }
 }
