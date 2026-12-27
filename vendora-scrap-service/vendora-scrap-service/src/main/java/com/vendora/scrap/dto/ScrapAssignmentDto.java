@@ -1,9 +1,7 @@
 package com.vendora.scrap.dto;
 
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
@@ -24,8 +22,6 @@ import lombok.Setter;
  */
 @Getter
 @Setter
-@NoArgsConstructor
-@AllArgsConstructor
 public class ScrapAssignmentDto {
 
     // User ID of the assigned collection staff member
