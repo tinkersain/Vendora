@@ -144,6 +144,18 @@ If starting manually, **always follow this strict sequence**:
 
 ---
 
+### Step 4: Starting the Frontend
+
+Requires Node.js 22.12 or higher. With the backend running:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173`. If the gateway is not on `http://localhost:8080`, set `VITE_API_URL` before starting.
+
+---
+
 ## 🧪 Automated End-to-End Test Suite
 
 Vendora includes a complete automated end-to-end regression script that registers users, authenticates via JWT, creates marketplace listings, places buy requests, files scrap pickup requests, generates payments, and opens helpdesk tickets:

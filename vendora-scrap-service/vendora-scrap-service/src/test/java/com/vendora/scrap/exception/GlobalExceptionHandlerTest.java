@@ -133,4 +133,14 @@ class GlobalExceptionHandlerTest {
         ErrorResponse defaultRes = new ErrorResponse();
         assertNotNull(defaultRes);
     }
+
+    @Test
+    @DisplayName("handleUnreadableRequest - should return 400 without leaking parser details")
+    void handleUnreadableRequest_Returns400() {
+        ResponseEntity<ErrorResponse> response =
+                exceptionHandler.handleUnreadableRequest(new RuntimeException("parser details"), request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("The request has a missing or invalid value", response.getBody().getMessage());
+    }
 }
