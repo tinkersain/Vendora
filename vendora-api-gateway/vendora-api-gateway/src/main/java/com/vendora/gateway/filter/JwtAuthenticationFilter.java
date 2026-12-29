@@ -2,7 +2,10 @@ package com.vendora.gateway.filter;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
+import org.springframework.boot.json.JsonWriter;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -175,10 +178,14 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         // Format current timestamp in ISO-8601 format
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
 
-        // Build standardized JSON matching the ErrorResponse DTO schema used across all microservices
-        String body = String.format(
-                "{\"timestamp\":\"%s\",\"status\":401,\"error\":\"Unauthorized\",\"message\":\"%s\",\"path\":\"%s\"}",
-                timestamp, message, path);
+        // JsonWriter escapes quotes and line breaks, so the response is always valid JSON
+        Map<String, Object> error = new LinkedHashMap<>();
+        error.put("timestamp", timestamp);
+        error.put("status", 401);
+        error.put("error", "Unauthorized");
+        error.put("message", message);
+        error.put("path", path);
+        String body = JsonWriter.standard().writeToString(error);
 
         // Wrap JSON bytes in a reactive Spring DataBuffer and write to the response
         byte[] bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);

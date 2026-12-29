@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+
+/* Shared styles, so every form and button in the app looks the same. */
+@layer components {
+  .input {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600;
+  }
+  .btn-primary {
+    @apply cursor-pointer rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .link {
+    @apply font-medium text-emerald-700 underline-offset-2 hover:underline;
+  }
+}
+
+body {
+  @apply bg-slate-50 text-slate-800;
+}

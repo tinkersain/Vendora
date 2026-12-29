@@ -276,4 +276,20 @@ class JwtAuthenticationFilterTest {
     void testGetOrder() {
         assertEquals(-1, filter.getOrder());
     }
+
+    @Test
+    @DisplayName("malformed token - 401 body is escaped, valid JSON")
+    void testMalformedTokenBodyIsEscaped() {
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/listings")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer bad.token.x")
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
+
+        // JSON does not allow raw control characters such as line breaks inside text
+        String body = exchange.getResponse().getBodyAsString().block();
+        assertNotNull(body);
+        assertEquals(0, body.chars().filter(c -> c < 32).count());
+    }
 }
