@@ -1,3 +1,4 @@
+import { Compass, Lock } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Route, Routes } from 'react-router'
 import { GuestOnly, RequireAuth, RequireRole } from './auth/guards'
@@ -9,8 +10,6 @@ import { AdminUsersPage } from './pages/AdminUsersPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { BrowsePage } from './pages/marketplace/BrowsePage'
-import { ChatPage } from './pages/marketplace/ChatPage'
-import { ChatsPage } from './pages/marketplace/ChatsPage'
 import { EditListingPage, NewListingPage } from './pages/marketplace/ListingFormPage'
 import { ListingPage } from './pages/marketplace/ListingPage'
 import { MarketplaceLayout } from './pages/marketplace/MarketplaceLayout'
@@ -48,13 +47,11 @@ export function App() {
             <Route path="new" element={<NewListingPage />} />
             <Route path="mine" element={<MyListingsPage />} />
             <Route path="requests" element={<MyRequestsPage />} />
-            <Route path="chats" element={<ChatsPage />} />
-            <Route path="chats/:id" element={<ChatPage />} />
             <Route path=":id" element={<ListingPage />} />
             <Route path=":id/edit" element={<EditListingPage />} />
           </Route>
-          {NAV_ITEMS.filter((item) => item.path !== '/marketplace').map(({ path, label, roles }) => {
-            const page = PAGES[path] ?? <MessagePage title={label} text="This page is coming soon." />
+          {NAV_ITEMS.filter((item) => item.path !== '/marketplace').map(({ path, label, icon, roles }) => {
+            const page = PAGES[path] ?? <MessagePage icon={icon} title={label} text="We are still building this page. It is coming soon." />
             return roles ? (
               <Route key={path} element={<RequireRole roles={roles} />}>
                 <Route path={path} element={page} />
@@ -65,9 +62,9 @@ export function App() {
           })}
           <Route
             path="/forbidden"
-            element={<MessagePage title="No access" text="Your account is not allowed to open this page." />}
+            element={<MessagePage icon={Lock} title="No access" text="Your account is not allowed to open this page." />}
           />
-          <Route path="*" element={<MessagePage title="Page not found" text="This page does not exist." />} />
+          <Route path="*" element={<MessagePage icon={Compass} title="Page not found" text="This page does not exist." />} />
         </Route>
       </Route>
     </Routes>

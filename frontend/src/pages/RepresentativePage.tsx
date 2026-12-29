@@ -4,6 +4,7 @@ import { useLoad } from '../api/useLoad'
 import { applyAsRepresentative, getMyApplication, type Application } from '../api/users'
 import { useAuth } from '../auth/auth-context'
 import { Alert } from '../components/Alert'
+import { Loading } from '../components/Loading'
 import { StatusBadge } from '../components/StatusBadge'
 
 export function RepresentativePage() {
@@ -14,10 +15,10 @@ export function RepresentativePage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Representative</h1>
+      <h1 className="text-2xl font-bold">Representative</h1>
       <div className="mt-4 max-w-xl space-y-6">
         {error && <Alert kind="error">{error}</Alert>}
-        {application === undefined && !error && <p className="text-slate-600">Loading…</p>}
+        {application === undefined && !error && <Loading />}
         {isRepresentative && <p className="card">You are a campus representative.</p>}
         {application && <ApplicationStatus application={application} isRepresentative={isRepresentative} />}
         {application === null && !isRepresentative && <ApplyForm onApplied={setApplication} />}

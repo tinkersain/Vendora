@@ -1,3 +1,4 @@
+import { UserSearch } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useLoad } from '../api/useLoad'
@@ -5,6 +6,8 @@ import { ACCOUNT_STATUSES, listUsers, setUserRole, setUserStatus, type AccountSt
 import { useAuth } from '../auth/auth-context'
 import { enumLabel, ROLES, type Role } from '../auth/roles'
 import { Alert } from '../components/Alert'
+import { EmptyState } from '../components/EmptyState'
+import { Loading } from '../components/Loading'
 import { FilterSelect } from '../components/FilterSelect'
 import { Pagination } from '../components/Pagination'
 
@@ -37,7 +40,7 @@ export function AdminUsersPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Manage users</h1>
+      <h1 className="text-2xl font-bold">Manage users</h1>
       <p className="mt-1 text-slate-600">Role and status changes apply the next time the user logs in.</p>
 
       <div className="mt-4 grid max-w-md grid-cols-2 gap-3">
@@ -63,8 +66,8 @@ export function AdminUsersPage() {
 
       <div className="mt-4 space-y-4">
         {(error || saveError) && <Alert kind="error">{error || saveError}</Alert>}
-        {!data && !error && <p className="text-slate-600">Loading…</p>}
-        {data?.content.length === 0 && <p className="text-slate-600">No users match these filters.</p>}
+        {!data && !error && <Loading />}
+        {data?.content.length === 0 && <EmptyState icon={UserSearch}>No users match these filters.</EmptyState>}
         {data && data.content.length > 0 && (
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-left text-sm">

@@ -158,20 +158,3 @@ test('buyers can send a request, but sellers see the requests they received', as
   expect(await screen.findByText('No requests yet.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Send purchase request' })).toBeNull()
 })
-
-test('a sent chat message appears once', async () => {
-  // The test browser lacks scrollIntoView; new real browsers return a promise from it.
-  Element.prototype.scrollIntoView = () => Promise.resolve() as never
-  replies['GET /api/listings/conversations/my'] = []
-  replies['GET /api/listings/conversations/5/messages?afterId=0'] = [
-    { id: 1, senderId: 9, message: 'Hello', sentAt: '2026-01-01T10:00:00' },
-  ]
-  replies['POST /api/listings/conversations/5/messages'] = {
-    id: 2, senderId: 1, message: 'Is it available?', sentAt: '2026-01-01T10:01:00',
-  }
-  open('/marketplace/chats/5', 'STUDENT')
-  expect(await screen.findByText('Hello')).toBeTruthy()
-  fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Is it available?' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-  expect(await screen.findAllByText('Is it available?')).toHaveLength(1)
-})

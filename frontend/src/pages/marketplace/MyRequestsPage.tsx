@@ -1,9 +1,12 @@
+import { ShoppingBag, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../../api/client'
 import { cancelRequest, getMyRequests, type PurchaseRequest } from '../../api/marketplace'
 import { useLoad } from '../../api/useLoad'
 import { Alert } from '../../components/Alert'
+import { EmptyState } from '../../components/EmptyState'
+import { Loading } from '../../components/Loading'
 import { StatusBadge } from '../../components/StatusBadge'
 import { formatDateTime, formatPrice } from '../../format'
 
@@ -28,11 +31,11 @@ export function MyRequestsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">My requests</h1>
+      <h1 className="text-2xl font-bold">My requests</h1>
       <div className="mt-4 max-w-3xl space-y-4">
         {(error || saveError) && <Alert kind="error">{error || saveError}</Alert>}
-        {!data && !error && <p className="text-slate-600">Loading…</p>}
-        {data?.length === 0 && <p className="text-slate-600">You have not requested anything yet.</p>}
+        {!data && !error && <Loading />}
+        {data?.length === 0 && <EmptyState icon={ShoppingBag}>You have not requested anything yet.</EmptyState>}
         <ul className="space-y-4">
           {/* The backend sends oldest first; show the newest on top. */}
           {data?.toReversed().map((request) => (
@@ -59,6 +62,7 @@ export function MyRequestsPage() {
               {request.message && <p className="break-words whitespace-pre-line">{request.message}</p>}
               {request.status === 'PENDING' && (
                 <button type="button" className="btn-secondary" disabled={busy} onClick={() => cancel(request)}>
+                  <X aria-hidden />
                   Cancel request
                 </button>
               )}

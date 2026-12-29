@@ -5,16 +5,17 @@ import { changePassword, getProfile, updateProfile, type User } from '../api/use
 import { checkNewPassword, PASSWORD_HINT } from '../auth/password'
 import { enumLabel } from '../auth/roles'
 import { Alert } from '../components/Alert'
+import { Loading } from '../components/Loading'
 import { Field } from '../components/Field'
 
 export function ProfilePage() {
   const { data: user, setData: setUser, error } = useLoad(getProfile)
   return (
     <>
-      <h1 className="text-2xl font-semibold">My profile</h1>
+      <h1 className="text-2xl font-bold">My profile</h1>
       <div className="mt-4 max-w-xl space-y-6">
         {error && <Alert kind="error">{error}</Alert>}
-        {!user && !error && <p className="text-slate-600">Loading…</p>}
+        {!user && !error && <Loading />}
         {user && (
           <>
             <AccountDetails user={user} />
