@@ -1,5 +1,6 @@
 package com.vendora.user.service;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -12,12 +13,18 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.vendora.user.dto.AuthUserDetailsResponse;
+import com.vendora.user.dto.ChangePasswordRequest;
 import com.vendora.user.dto.UserProfileUpdateRequest;
 import com.vendora.user.dto.UserRegistrationRequest;
 import com.vendora.user.dto.UserResponse;
@@ -257,5 +264,53 @@ class UserServiceTest {
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> userService.getAuthUserDetails("none@vendora.com"));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("listUsers - Caps the page size and sorts newest first")
+    void testListUsers() {
+        User user = new User();
+        user.setId(7L);
+        PageRequest expected = PageRequest.of(2, 100, Sort.by("id").descending());
+        when(userRepository.search(Role.STUDENT, AccountStatus.ACTIVE, expected))
+                .thenReturn(new PageImpl<>(List.of(user)));
+
+        var page = userService.listUsers(Role.STUDENT, AccountStatus.ACTIVE, 2, 5000);
+
+        assertEquals(7L, page.getContent().get(0).getId());
+    }
+
+    @Test
+    @DisplayName("changePassword - Saves the new hash when the current password matches")
+    void testChangePassword() {
+        User user = userWithPassword();
+        when(passwordEncoder.encode("New@1234")).thenReturn("newHash");
+
+        userService.changePassword(2L, new ChangePasswordRequest("Old@1234", "New@1234"));
+
+        assertEquals("newHash", user.getPasswordHash());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    @DisplayName("changePassword - Wrong or unchanged password throws 400 and saves nothing")
+    void testChangePasswordRejected() {
+        userWithPassword();
+
+        for (String current : List.of("Wrong@123", "Old@1234")) {
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> userService.changePassword(2L, new ChangePasswordRequest(current, "Old@1234")));
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        }
+        verify(userRepository, never()).save(any());
+    }
+
+    // A saved user whose current password is "Old@1234"
+    private User userWithPassword() {
+        User user = new User();
+        user.setPasswordHash("oldHash");
+        when(userRepository.findById(2L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Old@1234", "oldHash")).thenReturn(true);
+        return user;
     }
 }

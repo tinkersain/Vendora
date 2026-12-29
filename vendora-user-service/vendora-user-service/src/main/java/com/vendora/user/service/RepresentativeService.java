@@ -2,6 +2,10 @@ package com.vendora.user.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,6 +38,9 @@ import com.vendora.user.repository.UserRepository;
 @Service
 public class RepresentativeService {
 
+    // Only these roles may become representatives; staff and admins would lose their own role.
+    private static final Set<Role> ELIGIBLE_ROLES = Set.of(Role.STUDENT, Role.FACULTY, Role.RESIDENT);
+
     private final AppRepresentativeRepository representativeRepository;
     private final UserRepository userRepository;
 
@@ -63,13 +70,18 @@ public class RepresentativeService {
                     HttpStatus.CONFLICT, "An application for this user already exists");
         }
 
+        if (!ELIGIBLE_ROLES.contains(user.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only students, faculty and residents can apply");
+        }
+
         AppRepresentative rep = new AppRepresentative();
         rep.setUserId(userId);
         rep.setApprovalStatus("PENDING");
         rep.setReason(request != null ? request.getReason() : null);
 
         AppRepresentative saved = representativeRepository.save(rep);
-        return mapToResponse(saved);
+        return mapToResponse(saved, user);
     }
 
     /**
@@ -99,19 +111,28 @@ public class RepresentativeService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Representative application not found with ID or User ID: " + representativeId));
 
+        // An approved user already has the new role, so change that from user management instead
+        if ("APPROVED".equals(rep.getApprovalStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This application is already approved");
+        }
+
+        User user = userRepository.findById(rep.getUserId()).orElse(null);
+
+        // When approved, promote user to APP_REPRESENTATIVE role
+        if ("APPROVED".equals(finalStatus) && user != null) {
+            if (!ELIGIBLE_ROLES.contains(user.getRole())) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT, "This user's role has changed, so the application cannot be approved");
+            }
+            user.setRole(Role.APP_REPRESENTATIVE);
+            userRepository.save(user);
+        }
+
         rep.setApprovalStatus(finalStatus);
         rep.setApprovedBy(adminId);
         rep.setApprovedAt(LocalDateTime.now());
 
-        // When approved, promote user to APP_REPRESENTATIVE role
-        if ("APPROVED".equalsIgnoreCase(finalStatus)) {
-            userRepository.findById(rep.getUserId()).ifPresent(user -> {
-                user.setRole(Role.APP_REPRESENTATIVE);
-                userRepository.save(user);
-            });
-        }
-
-        return mapToResponse(representativeRepository.save(rep));
+        return mapToResponse(representativeRepository.save(rep), user);
     }
 
     /**
@@ -126,7 +147,7 @@ public class RepresentativeService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "No representative application found for user ID: " + userId));
 
-        return mapToResponse(rep);
+        return mapToResponse(rep, userRepository.findById(userId).orElse(null));
     }
 
     /**
@@ -136,17 +157,25 @@ public class RepresentativeService {
      */
     @Transactional(readOnly = true)
     public List<RepresentativeResponse> getAll() {
-        return representativeRepository.findAll()
+        List<AppRepresentative> applications = representativeRepository.findAll();
+
+        // Load all applicants with one query instead of one query per application
+        Map<Long, User> usersById = userRepository
+                .findAllById(applications.stream().map(AppRepresentative::getUserId).toList())
                 .stream()
-                .map(this::mapToResponse)
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+
+        return applications.stream()
+                .map(rep -> mapToResponse(rep, usersById.get(rep.getUserId())))
                 .toList();
     }
 
     /**
      * Helper: Maps AppRepresentative entity to RepresentativeResponse DTO.
+     * The user is null when the applicant's account no longer exists.
      */
-    private RepresentativeResponse mapToResponse(AppRepresentative rep) {
-        return new RepresentativeResponse(
+    private RepresentativeResponse mapToResponse(AppRepresentative rep, User user) {
+        RepresentativeResponse response = new RepresentativeResponse(
                 rep.getId(),
                 rep.getUserId(),
                 rep.getApprovalStatus(),
@@ -155,5 +184,10 @@ public class RepresentativeService {
                 rep.getReason(),
                 rep.getCreatedAt()
         );
+        if (user != null) {
+            response.setUserName(user.getFullName());
+            response.setUserEmail(user.getEmail());
+        }
+        return response;
     }
 }

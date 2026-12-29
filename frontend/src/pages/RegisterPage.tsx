@@ -2,12 +2,9 @@ import { useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { register } from '../api/auth'
 import { errorMessage } from '../api/client'
+import { checkNewPassword, PASSWORD_HINT } from '../auth/password'
 import { Alert } from '../components/Alert'
 import { Field } from '../components/Field'
-
-// Same password rule as the backend, so mistakes show up before sending.
-const PASSWORD_RULE = /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!]).{8,50}$/
-const PASSWORD_HINT = '8 to 50 characters with an uppercase letter, a lowercase letter, a number and one of @#$%^&+=!'
 
 export function RegisterPage() {
   const navigate = useNavigate()
@@ -19,8 +16,8 @@ export function RegisterPage() {
     const form = new FormData(event.currentTarget)
     const value = (name: string) => String(form.get(name))
 
-    if (!PASSWORD_RULE.test(value('password'))) return setError(`Password must have ${PASSWORD_HINT}.`)
-    if (value('password') !== value('confirmPassword')) return setError('The two passwords do not match.')
+    const problem = checkNewPassword(value('password'), value('confirmPassword'))
+    if (problem) return setError(problem)
 
     setError('')
     setBusy(true)

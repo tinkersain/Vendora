@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from './auth-context'
 import type { Role } from './roles'
@@ -6,7 +7,9 @@ import type { Role } from './roles'
 export function RequireAuth() {
   const { session } = useAuth()
   const location = useLocation()
-  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  // After a logout, do not send the next person to the previous user's page.
+  const [wasLoggedIn] = useState(session !== null)
+  if (!session) return <Navigate to="/login" replace state={wasLoggedIn ? null : { from: location.pathname }} />
   return <Outlet />
 }
 

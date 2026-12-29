@@ -1,15 +1,33 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { MemoryRouter } from 'react-router'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { api, errorMessage } from './api/client'
 import { AuthProvider } from './auth/AuthProvider'
 import type { Role } from './auth/roles'
 import { loadSession, saveSession } from './auth/session'
 
+// Answers every request from this list, so tests never need a running backend.
+let replies: Record<string, unknown> = {}
+const requests: string[] = []
+
+beforeEach(() => {
+  replies = {}
+  requests.length = 0
+  api.defaults.adapter = async (config) => {
+    const key = `${config.method?.toUpperCase()} ${api.getUri(config).replace(/^https?:\/\/[^/]+/, '')}`
+    requests.push(key)
+    const status = key in replies ? 200 : 404
+    const response = { status, data: replies[key], headers: {}, config, statusText: '' } as AxiosResponse
+    if (status === 404) throw new AxiosError('x', 'y', config, null, response)
+    return response
+  }
+})
+
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   localStorage.clear()
 })
 
@@ -67,4 +85,40 @@ test('a 401 from the server logs the user out', async () => {
   await expect(api.get('/api/users/profile', { adapter })).rejects.toThrow()
   expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy()
   expect(loadSession()).toBeNull()
+})
+
+const asha = { id: 7, fullName: 'Asha', email: 'asha@campus.edu', role: 'STUDENT', accountStatus: 'ACTIVE' }
+
+test('a role change is saved only after the admin confirms', async () => {
+  replies['GET /api/users?page=0'] = { content: [asha], page: { number: 0, totalPages: 1, totalElements: 1 } }
+  replies['PATCH /api/users/7/role?role=FACULTY'] = { ...asha, role: 'FACULTY' }
+  open('/admin/users', 'ADMIN')
+  const select = (await screen.findByLabelText('Role of Asha')) as HTMLSelectElement
+
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  fireEvent.change(select, { target: { value: 'FACULTY' } })
+  expect(requests.some((request) => request.startsWith('PATCH'))).toBe(false)
+  expect(select.value).toBe('STUDENT')
+
+  confirm.mockReturnValue(true)
+  fireEvent.change(select, { target: { value: 'FACULTY' } })
+  await vi.waitFor(() => expect(select.value).toBe('FACULTY'))
+})
+
+test('a student who has not applied sees the form, then the status', async () => {
+  replies['POST /api/users/representative/apply'] = { id: 1, approvalStatus: 'PENDING', createdAt: '2026-01-01T10:00:00' }
+  open('/representative', 'STUDENT')
+  fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'I want to help' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send application' }))
+  expect(await screen.findByText('Pending')).toBeTruthy()
+})
+
+test('after a logout, the next user starts at home', async () => {
+  replies['POST /api/auth/login'] = { accessToken: 't', userId: 2, email: 'b@campus.edu', role: 'STUDENT', expiresIn: 60_000 }
+  open('/admin/users', 'ADMIN')
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+  fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'b@campus.edu' } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'x' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+  expect(await screen.findByRole('heading', { name: 'Welcome to Vendora' })).toBeTruthy()
 })

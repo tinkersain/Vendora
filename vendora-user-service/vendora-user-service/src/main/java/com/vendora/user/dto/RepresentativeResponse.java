@@ -28,6 +28,12 @@ public class RepresentativeResponse {
     @Schema(description = "Applicant User ID", example = "5")
     private Long userId;
 
+    @Schema(description = "Applicant full name", example = "Aarav Sharma")
+    private String userName;
+
+    @Schema(description = "Applicant email", example = "aarav@campus.edu")
+    private String userEmail;
+
     @Schema(description = "Approval Status", example = "PENDING")
     private String approvalStatus;
 
@@ -76,6 +82,22 @@ public class RepresentativeResponse {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public String getUserName() {
+        return userName;
+    }
+
+    public void setUserName(String userName) {
+        this.userName = userName;
+    }
+
+    public String getUserEmail() {
+        return userEmail;
+    }
+
+    public void setUserEmail(String userEmail) {
+        this.userEmail = userEmail;
     }
 
     public String getApprovalStatus() {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/auth-context'
-import { roleLabel } from '../auth/roles'
+import { enumLabel } from '../auth/roles'
 import { navItemsFor } from '../navigation'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -35,7 +35,7 @@ export function AppLayout() {
         <div className="ml-auto flex min-w-0 items-center gap-3">
           <div className="min-w-0 text-right text-sm leading-tight">
             <p className="truncate font-medium">{session.email}</p>
-            <p className="text-slate-500">{roleLabel(session.role)}</p>
+            <p className="text-slate-500">{enumLabel(session.role)}</p>
           </div>
           <button
             type="button"

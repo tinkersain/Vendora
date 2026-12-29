@@ -1,5 +1,6 @@
 package com.vendora.user.controller;
 
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +20,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import com.vendora.user.dto.ChangePasswordRequest;
 import com.vendora.user.dto.UserProfileUpdateRequest;
 import com.vendora.user.dto.UserRegistrationRequest;
 import com.vendora.user.dto.UserResponse;
@@ -129,10 +131,15 @@ public class UserController {
     public ResponseEntity<UserResponse> updateAccountStatus(
             @PathVariable Long id,
             @RequestParam AccountStatus status,
+            @Parameter(hidden = true) @RequestHeader("X-User-Id") Long adminId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Role", defaultValue = "STUDENT") String role) {
 
         if (!"ADMIN".equalsIgnoreCase(role)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only administrators can update account status");
+        }
+        // Stops an admin from locking themselves out by mistake
+        if (adminId.equals(id)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot change your own account status");
         }
 
         UserResponse response = userService.updateAccountStatus(id, status);
@@ -148,13 +155,52 @@ public class UserController {
     public ResponseEntity<UserResponse> updateUserRole(
             @PathVariable Long id,
             @RequestParam Role role,
+            @Parameter(hidden = true) @RequestHeader("X-User-Id") Long adminId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Role", defaultValue = "STUDENT") String callerRole) {
 
         if (!"ADMIN".equalsIgnoreCase(callerRole)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only administrators can change user roles");
         }
+        if (adminId.equals(id)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot change your own role");
+        }
 
         UserResponse response = userService.updateUserRole(id, role);
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * 7. Admin list of users with optional role and status filters
+     * GET /api/users
+     */
+    @Operation(summary = "List users page by page, newest first (Requires ADMIN role)")
+    @GetMapping("/api/users")
+    public ResponseEntity<PagedModel<UserResponse>> listUsers(
+            @Parameter(description = "Show only this role") @RequestParam(required = false) Role role,
+            @Parameter(description = "Show only this account status") @RequestParam(required = false) AccountStatus status,
+            @Parameter(description = "Page number, starting at 0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Users per page (at most 100)") @RequestParam(defaultValue = "20") int size,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Role", defaultValue = "STUDENT") String callerRole) {
+
+        if (!"ADMIN".equalsIgnoreCase(callerRole)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only administrators can list users");
+        }
+
+        // PagedModel gives a stable JSON shape: { content: [...], page: { number, totalPages, ... } }
+        return ResponseEntity.ok(new PagedModel<>(userService.listUsers(role, status, page, size)));
+    }
+
+    /**
+     * 8. Change the logged-in user's password
+     * PUT /api/users/password
+     */
+    @Operation(summary = "Change your own password (Uses Bearer token identity)")
+    @PutMapping("/api/users/password")
+    public ResponseEntity<Void> changePassword(
+            @Parameter(hidden = true) @RequestHeader("X-User-Id") Long currentUserId,
+            @Valid @RequestBody ChangePasswordRequest request) {
+
+        userService.changePassword(currentUserId, request);
+        return ResponseEntity.noContent().build();
     }
 }

@@ -2,6 +2,9 @@ package com.vendora.user.service;
 
 import java.util.Locale;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -9,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.vendora.user.dto.AuthUserDetailsResponse;
+import com.vendora.user.dto.ChangePasswordRequest;
 import com.vendora.user.dto.UserProfileUpdateRequest;
 import com.vendora.user.dto.UserRegistrationRequest;
 import com.vendora.user.dto.UserResponse;
@@ -185,6 +189,46 @@ public class UserService {
                 user.getRole().name(),
                 user.getAccountStatus().name()
         );
+    }
+
+    /**
+     * 7. List users for the admin page, one page at a time, newest first.
+     *
+     * @param role Only this role, or null for all roles
+     * @param status Only this status, or null for all statuses
+     * @param page Page number, starting at 0
+     * @param size Users per page (at most 100)
+     * @return One page of UserResponse DTOs
+     */
+    @Transactional(readOnly = true)
+    public Page<UserResponse> listUsers(Role role, AccountStatus status, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, Math.min(size, 100), Sort.by("id").descending());
+        return userRepository.search(role, status, pageRequest).map(this::mapToUserResponse);
+    }
+
+    /**
+     * 8. Change the user's own password after checking the current one.
+     *
+     * @param userId User primary key
+     * @param request Current and new password
+     */
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "User not found with ID: " + userId));
+
+        // Return 400, not 401: the login token is fine, only the typed password is wrong
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
+        }
+        if (request.newPassword().equals(request.currentPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "New password must be different from the current password");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
     }
 
     /**
