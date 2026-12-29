@@ -32,7 +32,13 @@ afterEach(() => {
 })
 
 // Opens the app at a path, optionally logged in with a role.
-function open(path: string, role?: Role, expiresAt = Date.now() + 60_000) {
+function open(path: string, role?: Role, expiresAt?: number) {
+  openPage(path, role, expiresAt)
+  return screen.getByRole('heading', { level: 1 }).textContent
+}
+
+// Same, for pages whose heading appears only after loading.
+function openPage(path: string, role?: Role, expiresAt = Date.now() + 60_000) {
   if (role) saveSession({ token: 't', userId: 1, email: 'a@campus.edu', role, expiresAt })
   render(
     <MemoryRouter initialEntries={[path]}>
@@ -41,7 +47,6 @@ function open(path: string, role?: Role, expiresAt = Date.now() + 60_000) {
       </AuthProvider>
     </MemoryRouter>,
   )
-  return screen.getByRole('heading', { level: 1 }).textContent
 }
 
 test('visitors are sent to login', () => {
@@ -121,4 +126,52 @@ test('after a logout, the next user starts at home', async () => {
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'x' } })
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
   expect(await screen.findByRole('heading', { name: 'Welcome to Vendora' })).toBeTruthy()
+})
+
+const lamp = {
+  id: 3, sellerId: 9, title: 'Lamp', description: null, price: 250, quantity: 2,
+  category: 'FURNITURE', condition: 'GOOD', status: 'AVAILABLE', imageUrl: null, createdAt: '2026-01-01T10:00:00',
+}
+
+test('searching keeps the chosen category and shows the results', async () => {
+  replies['GET /api/listings/search?keyword=lamp&category=FURNITURE&sort=NEWEST&page=0'] = {
+    content: [lamp],
+    page: { number: 0, totalPages: 1, totalElements: 1 },
+  }
+  open('/marketplace?category=FURNITURE', 'STUDENT')
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' lamp ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  expect(await screen.findByRole('heading', { name: 'Lamp' })).toBeTruthy()
+})
+
+test('buyers can send a request, but sellers see the requests they received', async () => {
+  replies['GET /api/listings/3'] = lamp
+  replies['POST /api/listings/3/requests'] = { id: 1 }
+  openPage('/marketplace/3', 'STUDENT')
+  fireEvent.click(await screen.findByRole('button', { name: 'Send purchase request' }))
+  expect(await screen.findByText(/Your request is sent/)).toBeTruthy()
+
+  cleanup()
+  replies['GET /api/listings/3'] = { ...lamp, sellerId: 1 }
+  replies['GET /api/listings/3/requests'] = []
+  openPage('/marketplace/3', 'STUDENT')
+  expect(await screen.findByText('No requests yet.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Send purchase request' })).toBeNull()
+})
+
+test('a sent chat message appears once', async () => {
+  // The test browser lacks scrollIntoView; new real browsers return a promise from it.
+  Element.prototype.scrollIntoView = () => Promise.resolve() as never
+  replies['GET /api/listings/conversations/my'] = []
+  replies['GET /api/listings/conversations/5/messages?afterId=0'] = [
+    { id: 1, senderId: 9, message: 'Hello', sentAt: '2026-01-01T10:00:00' },
+  ]
+  replies['POST /api/listings/conversations/5/messages'] = {
+    id: 2, senderId: 1, message: 'Is it available?', sentAt: '2026-01-01T10:01:00',
+  }
+  open('/marketplace/chats/5', 'STUDENT')
+  expect(await screen.findByText('Hello')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Is it available?' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect(await screen.findAllByText('Is it available?')).toHaveLength(1)
 })

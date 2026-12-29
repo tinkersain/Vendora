@@ -108,7 +108,7 @@ $listingId = $listing.id
 
 Print-Step "4" "Searching Catalog across Title, Description, and Category (keyword: 'Hardcover')..."
 $searchRes = Invoke-RestMethod -Uri "$GatewayUrl/api/listings/search?keyword=Hardcover" -Method Get -Headers @{ Authorization = "Bearer $studentToken" }
-Write-Host "Search returned $($searchRes.Count) item(s) matching 'Hardcover' in description" -ForegroundColor Green
+Write-Host "Search returned $($searchRes.page.totalElements) item(s) matching 'Hardcover' in description" -ForegroundColor Green
 
 # ------------------------------------------------------------------------------
 # 4. Payment Service: Idempotent Payment Processing (:8086)

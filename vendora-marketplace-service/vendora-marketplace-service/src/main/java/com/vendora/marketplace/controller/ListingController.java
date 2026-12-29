@@ -2,6 +2,7 @@ package com.vendora.marketplace.controller;
 
 import java.util.List;
 
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.vendora.marketplace.dto.ListingRequest;
 import com.vendora.marketplace.dto.ListingResponse;
+import com.vendora.marketplace.dto.ListingSort;
 import com.vendora.marketplace.dto.ListingUpdateRequest;
 import com.vendora.marketplace.entity.ListingCategory;
 import com.vendora.marketplace.entity.ListingStatus;
@@ -67,12 +69,18 @@ public class ListingController {
 
     /**
      * GET /api/listings
-     * Returns all active/available listings on the marketplace.
+     * Returns available listings on the marketplace, one page at a time.
      */
-    @Operation(summary = "Get all available marketplace listings")
+    @Operation(summary = "Browse available listings page by page, with category filter and sorting")
     @GetMapping
-    public ResponseEntity<List<ListingResponse>> getAllListings() {
-        return ResponseEntity.ok(listingService.getAllListings());
+    public ResponseEntity<PagedModel<ListingResponse>> getAllListings(
+            @Parameter(description = "Show only this category") @RequestParam(required = false) ListingCategory category,
+            @Parameter(description = "Order of the results") @RequestParam(defaultValue = "NEWEST") ListingSort sort,
+            @Parameter(description = "Page number, starting at 0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Listings per page (at most 100)") @RequestParam(defaultValue = "12") int size) {
+
+        // PagedModel gives a stable JSON shape: { content: [...], page: { number, totalPages, ... } }
+        return ResponseEntity.ok(new PagedModel<>(listingService.getAllListings(category, sort, page, size)));
     }
 
     /**
@@ -99,10 +107,17 @@ public class ListingController {
      * GET /api/listings/search
      * Full-text search across listing titles, descriptions, and categories.
      */
-    @Operation(summary = "Search listings by keyword across title, description, and category")
+    @Operation(summary = "Search available listings by keyword across title, description, and category")
     @GetMapping("/search")
-    public ResponseEntity<List<ListingResponse>> searchListings(@RequestParam String keyword) {
-        return ResponseEntity.ok(listingService.searchListings(keyword));
+    public ResponseEntity<PagedModel<ListingResponse>> searchListings(
+            @RequestParam String keyword,
+            @Parameter(description = "Show only this category") @RequestParam(required = false) ListingCategory category,
+            @Parameter(description = "Order of the results") @RequestParam(defaultValue = "NEWEST") ListingSort sort,
+            @Parameter(description = "Page number, starting at 0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Listings per page (at most 100)") @RequestParam(defaultValue = "12") int size) {
+
+        return ResponseEntity.ok(new PagedModel<>(
+                listingService.searchListings(keyword, category, sort, page, size)));
     }
 
     /**

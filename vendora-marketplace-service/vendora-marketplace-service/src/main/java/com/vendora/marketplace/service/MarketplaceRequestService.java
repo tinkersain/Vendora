@@ -1,6 +1,9 @@
 package com.vendora.marketplace.service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -93,7 +96,7 @@ public class MarketplaceRequestService {
         request.setStatus(MarketplaceRequestStatus.PENDING);
 
         MarketplaceRequest saved = requestRepository.save(request);
-        return mapToResponse(saved);
+        return mapToResponse(saved, listing);
     }
 
     /**
@@ -116,7 +119,7 @@ public class MarketplaceRequestService {
 
         return requestRepository.findByListingId(listingId)
                 .stream()
-                .map(this::mapToResponse)
+                .map(request -> mapToResponse(request, listing))
                 .toList();
     }
 
@@ -128,9 +131,16 @@ public class MarketplaceRequestService {
      */
     @Transactional(readOnly = true)
     public List<MarketplaceRequestResponse> getMyRequests(Long buyerId) {
-        return requestRepository.findByBuyerId(buyerId)
+        List<MarketplaceRequest> requests = requestRepository.findByBuyerId(buyerId);
+
+        // Load all listings with one query instead of one query per request
+        Map<Long, Listing> listingsById = listingRepository
+                .findAllById(requests.stream().map(MarketplaceRequest::getListingId).distinct().toList())
                 .stream()
-                .map(this::mapToResponse)
+                .collect(Collectors.toMap(Listing::getId, Function.identity()));
+
+        return requests.stream()
+                .map(request -> mapToResponse(request, listingsById.get(request.getListingId())))
                 .toList();
     }
 
@@ -145,6 +155,12 @@ public class MarketplaceRequestService {
     @Transactional
     public MarketplaceRequestResponse updateRequestStatus(
             Long requestId, Long sellerId, MarketplaceRequestStatus newStatus) {
+
+        // A seller can only answer yes or no; cancelling belongs to the buyer
+        if (newStatus != MarketplaceRequestStatus.ACCEPTED && newStatus != MarketplaceRequestStatus.REJECTED) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Status must be either ACCEPTED or REJECTED");
+        }
 
         MarketplaceRequest request = requestRepository.findById(requestId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -183,7 +199,7 @@ public class MarketplaceRequestService {
 
         request.setStatus(newStatus);
         MarketplaceRequest saved = requestRepository.save(request);
-        return mapToResponse(saved);
+        return mapToResponse(saved, listing);
     }
 
     /**
@@ -213,14 +229,15 @@ public class MarketplaceRequestService {
 
         request.setStatus(MarketplaceRequestStatus.CANCELLED);
         MarketplaceRequest saved = requestRepository.save(request);
-        return mapToResponse(saved);
+        return mapToResponse(saved, listingRepository.findById(request.getListingId()).orElse(null));
     }
 
     /**
      * Converts a database MarketplaceRequest entity into a response DTO.
+     * The listing is null when it was deleted.
      */
-    public MarketplaceRequestResponse mapToResponse(MarketplaceRequest request) {
-        return new MarketplaceRequestResponse(
+    private MarketplaceRequestResponse mapToResponse(MarketplaceRequest request, Listing listing) {
+        MarketplaceRequestResponse response = new MarketplaceRequestResponse(
                 request.getId(),
                 request.getListingId(),
                 request.getBuyerId(),
@@ -230,5 +247,11 @@ public class MarketplaceRequestService {
                 request.getCreatedAt(),
                 request.getUpdatedAt()
         );
+        if (listing != null) {
+            response.setListingTitle(listing.getTitle());
+            response.setListingPrice(listing.getPrice());
+            response.setSellerId(listing.getSellerId());
+        }
+        return response;
     }
 }

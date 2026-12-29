@@ -1,5 +1,6 @@
 package com.vendora.marketplace.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import com.vendora.marketplace.entity.MarketplaceRequestStatus;
@@ -34,6 +35,11 @@ public class MarketplaceRequestResponse {
     private MarketplaceRequestStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    // Listing details for the buyer's list. They are null when the listing was deleted.
+    private String listingTitle;
+    private BigDecimal listingPrice;
+    private Long sellerId;
 
     public MarketplaceRequestResponse() {
     }
@@ -117,5 +123,29 @@ public class MarketplaceRequestResponse {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getListingTitle() {
+        return listingTitle;
+    }
+
+    public void setListingTitle(String listingTitle) {
+        this.listingTitle = listingTitle;
+    }
+
+    public BigDecimal getListingPrice() {
+        return listingPrice;
+    }
+
+    public void setListingPrice(BigDecimal listingPrice) {
+        this.listingPrice = listingPrice;
+    }
+
+    public Long getSellerId() {
+        return sellerId;
+    }
+
+    public void setSellerId(Long sellerId) {
+        this.sellerId = sellerId;
     }
 }

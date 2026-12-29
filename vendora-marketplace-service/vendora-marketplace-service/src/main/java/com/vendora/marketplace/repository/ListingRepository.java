@@ -2,6 +2,8 @@ package com.vendora.marketplace.repository;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,9 +27,6 @@ import com.vendora.marketplace.entity.ListingStatus;
 @Repository
 public interface ListingRepository extends JpaRepository<Listing, Long> {
 
-    // Retrieve active listings by status (e.g. AVAILABLE)
-    List<Listing> findByStatus(ListingStatus status);
-
     // Filter listings by category and status
     List<Listing> findByCategoryAndStatus(
             ListingCategory category,
@@ -42,12 +41,16 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     // Retrieve listings matching title or description keyword
     List<Listing> findByTitleContainingIgnoreCaseOrDescriptionContainingIgnoreCase(String title, String description);
 
-    // Full-text search across listing title, description, and string-cast category
-    @Query("SELECT l FROM Listing l WHERE " +
+    // One page of AVAILABLE listings. An empty keyword matches everything; a null category means all.
+    @Query("SELECT l FROM Listing l WHERE l.status = com.vendora.marketplace.entity.ListingStatus.AVAILABLE AND " +
+           "(:category IS NULL OR l.category = :category) AND (" +
            "LOWER(l.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
            "LOWER(l.description) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "LOWER(CAST(l.category AS string)) LIKE LOWER(CONCAT('%', :keyword, '%'))")
-    List<Listing> searchListingsAcrossFields(@Param("keyword") String keyword);
+           "LOWER(CAST(l.category AS string)) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+    Page<Listing> browse(
+            @Param("keyword") String keyword,
+            @Param("category") ListingCategory category,
+            Pageable pageable);
 
     // Retrieve seller listings filtered by status
     List<Listing> findBySellerIdAndStatus(

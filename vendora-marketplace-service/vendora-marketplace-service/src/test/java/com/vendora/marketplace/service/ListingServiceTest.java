@@ -14,11 +14,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.vendora.marketplace.dto.ListingRequest;
 import com.vendora.marketplace.dto.ListingResponse;
+import com.vendora.marketplace.dto.ListingSort;
 import com.vendora.marketplace.dto.ListingUpdateRequest;
 import com.vendora.marketplace.entity.Listing;
 import com.vendora.marketplace.entity.ListingCategory;
@@ -238,10 +241,12 @@ class ListingServiceTest {
         Listing l = new Listing();
         l.setId(1L);
         l.setStatus(ListingStatus.AVAILABLE);
-        when(listingRepository.findByStatus(ListingStatus.AVAILABLE)).thenReturn(List.of(l));
+        when(listingRepository.browse("", ListingCategory.BOOKS, PageRequest.of(1, 100, ListingSort.PRICE_LOW.toSort())))
+                .thenReturn(new PageImpl<>(List.of(l)));
 
-        List<ListingResponse> res = listingService.getAllListings();
-        assertEquals(1, res.size());
+        // Page sizes above 100 are cut down to 100
+        var res = listingService.getAllListings(ListingCategory.BOOKS, ListingSort.PRICE_LOW, 1, 5000);
+        assertEquals(1, res.getContent().size());
     }
 
     @Test
@@ -262,10 +267,11 @@ class ListingServiceTest {
         Listing l = new Listing();
         l.setId(1L);
         l.setTitle("Calculus Book");
-        when(listingRepository.searchListingsAcrossFields("calc")).thenReturn(List.of(l));
+        when(listingRepository.browse("calc", null, PageRequest.of(0, 12, ListingSort.NEWEST.toSort())))
+                .thenReturn(new PageImpl<>(List.of(l)));
 
-        List<ListingResponse> res = listingService.searchListings("calc");
-        assertEquals(1, res.size());
+        var res = listingService.searchListings(" calc ", null, ListingSort.NEWEST, 0, 12);
+        assertEquals(1, res.getContent().size());
     }
 
     @Test
@@ -273,12 +279,12 @@ class ListingServiceTest {
     void testSearchListings_BlankKeyword_ThrowsBadRequest() {
         // Blank string
         ResponseStatusException ex1 = assertThrows(ResponseStatusException.class,
-                () -> listingService.searchListings("  "));
+                () -> listingService.searchListings("  ", null, ListingSort.NEWEST, 0, 12));
         assertEquals(HttpStatus.BAD_REQUEST, ex1.getStatusCode());
 
         // Null string
         ResponseStatusException ex2 = assertThrows(ResponseStatusException.class,
-                () -> listingService.searchListings(null));
+                () -> listingService.searchListings(null, null, ListingSort.NEWEST, 0, 12));
         assertEquals(HttpStatus.BAD_REQUEST, ex2.getStatusCode());
     }
 

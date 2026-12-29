@@ -8,6 +8,14 @@ import { AdminRepresentativesPage } from './pages/AdminRepresentativesPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
+import { BrowsePage } from './pages/marketplace/BrowsePage'
+import { ChatPage } from './pages/marketplace/ChatPage'
+import { ChatsPage } from './pages/marketplace/ChatsPage'
+import { EditListingPage, NewListingPage } from './pages/marketplace/ListingFormPage'
+import { ListingPage } from './pages/marketplace/ListingPage'
+import { MarketplaceLayout } from './pages/marketplace/MarketplaceLayout'
+import { MyListingsPage } from './pages/marketplace/MyListingsPage'
+import { MyRequestsPage } from './pages/marketplace/MyRequestsPage'
 import { MessagePage } from './pages/MessagePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -34,7 +42,18 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
-          {NAV_ITEMS.map(({ path, label, roles }) => {
+          {/* The marketplace has several pages, so it gets its own routes. */}
+          <Route path="/marketplace" element={<MarketplaceLayout />}>
+            <Route index element={<BrowsePage />} />
+            <Route path="new" element={<NewListingPage />} />
+            <Route path="mine" element={<MyListingsPage />} />
+            <Route path="requests" element={<MyRequestsPage />} />
+            <Route path="chats" element={<ChatsPage />} />
+            <Route path="chats/:id" element={<ChatPage />} />
+            <Route path=":id" element={<ListingPage />} />
+            <Route path=":id/edit" element={<EditListingPage />} />
+          </Route>
+          {NAV_ITEMS.filter((item) => item.path !== '/marketplace').map(({ path, label, roles }) => {
             const page = PAGES[path] ?? <MessagePage title={label} text="This page is coming soon." />
             return roles ? (
               <Route key={path} element={<RequireRole roles={roles} />}>

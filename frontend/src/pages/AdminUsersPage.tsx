@@ -6,6 +6,7 @@ import { useAuth } from '../auth/auth-context'
 import { enumLabel, ROLES, type Role } from '../auth/roles'
 import { Alert } from '../components/Alert'
 import { FilterSelect } from '../components/FilterSelect'
+import { Pagination } from '../components/Pagination'
 
 export function AdminUsersPage() {
   const { session } = useAuth()
@@ -136,24 +137,7 @@ export function AdminUsersPage() {
           </div>
         )}
 
-        {data && data.page.totalPages > 1 && (
-          <nav aria-label="Pages" className="flex items-center gap-3 text-sm">
-            <button type="button" className="btn-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
-              Previous
-            </button>
-            <span>
-              Page {data.page.number + 1} of {data.page.totalPages} ({data.page.totalElements} users)
-            </span>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={page + 1 >= data.page.totalPages}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </button>
-          </nav>
-        )}
+        {data && <Pagination page={data.page} itemName="users" onChange={setPage} />}
       </div>
     </>
   )
