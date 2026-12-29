@@ -261,7 +261,8 @@ Updates personal details of the logged-in user.
 - **Method**: `PATCH`
 - **Path**: `/api/users/{id}/status?status=SUSPENDED`
 - **Access**: Admin (`X-User-Role: ADMIN`)
-- **Query Params**: `status` (`ACTIVE`, `SUSPENDED`)
+- **Query Params**: `status` (`ACTIVE`, `INACTIVE`, `SUSPENDED`)
+- **Rule**: An admin cannot change their own status (`400 Bad Request`).
 
 #### Response (`200 OK`):
 ```json
@@ -286,6 +287,7 @@ Allows promoting or updating a user's role (e.g. promoting to `ADMIN`, `FACULTY`
 - **Path**: `/api/users/{id}/role?role=ADMIN`
 - **Access**: Admin Only (`X-User-Role: ADMIN`). Non-admin attempts return `403 Forbidden`.
 - **Query Params**: `role` (`STUDENT`, `FACULTY`, `RESIDENT`, `ADMIN`, `MAINTENANCE_STAFF`, `COLLECTION_STAFF`, `APP_REPRESENTATIVE`)
+- **Rule**: An admin cannot change their own role (`400 Bad Request`). The new role applies from the user's next login.
 
 #### Response (`200 OK`):
 ```json
@@ -308,14 +310,12 @@ Allows promoting or updating a user's role (e.g. promoting to `ADMIN`, `FACULTY`
 #### Apply for Representative Role
 - **Method**: `POST`
 - **Path**: `/api/users/representative/apply`
-- **Access**: Authenticated Student
+- **Access**: `STUDENT`, `FACULTY`, `RESIDENT` (others receive `403 Forbidden`). A second application returns `409 Conflict`.
 
-##### Request Body:
+##### Request Body (`reason` is at most 500 characters):
 ```json
 {
-  "statementOfPurpose": "I want to coordinate book exchanges in North Campus.",
-  "studentIdProofUrl": "https://campus-cdn.edu/proofs/2.pdf",
-  "campusArea": "North Campus Hostel Block B"
+  "reason": "I want to coordinate book exchanges in North Campus."
 }
 ```
 
@@ -326,12 +326,10 @@ Allows promoting or updating a user's role (e.g. promoting to `ADMIN`, `FACULTY`
   "userId": 2,
   "userName": "Tanisha Kar",
   "userEmail": "tanisha.kar.test@campus.edu",
-  "status": "PENDING",
-  "statementOfPurpose": "I want to coordinate book exchanges in North Campus.",
-  "studentIdProofUrl": "https://campus-cdn.edu/proofs/2.pdf",
-  "campusArea": "North Campus Hostel Block B",
-  "reviewedBy": null,
-  "reviewedAt": null,
+  "approvalStatus": "PENDING",
+  "approvedBy": null,
+  "approvedAt": null,
+  "reason": "I want to coordinate book exchanges in North Campus.",
   "createdAt": "2026-11-16T00:55:00"
 }
 ```
@@ -339,13 +337,19 @@ Allows promoting or updating a user's role (e.g. promoting to `ADMIN`, `FACULTY`
 #### Check Application Status
 - **Method**: `GET`
 - **Path**: `/api/users/representative/status`
-- **Access**: Authenticated Student
+- **Access**: Authenticated. Returns `404 Not Found` when the user has not applied.
+
+#### List All Applications
+- **Method**: `GET`
+- **Path**: `/api/users/representative/all`
+- **Access**: Admin (`X-User-Role: ADMIN`)
 
 #### Admin Review Application
 - **Method**: `PATCH`
 - **Path**: `/api/users/representative/{id}/status?status=APPROVED`
 - **Access**: Admin (`X-User-Role: ADMIN`)
 - **Query Params**: `status` (`APPROVED`, `REJECTED`)
+- **Rules**: Approval changes the user's role to `APP_REPRESENTATIVE`. An approved application cannot be reviewed again (`409 Conflict`); a rejected one can still be approved.
 
 ##### Response (`200 OK`):
 ```json
@@ -354,15 +358,46 @@ Allows promoting or updating a user's role (e.g. promoting to `ADMIN`, `FACULTY`
   "userId": 2,
   "userName": "Tanisha Kar",
   "userEmail": "tanisha.kar.test@campus.edu",
-  "status": "APPROVED",
-  "statementOfPurpose": "I want to coordinate book exchanges in North Campus.",
-  "studentIdProofUrl": "https://campus-cdn.edu/proofs/2.pdf",
-  "campusArea": "North Campus Hostel Block B",
-  "reviewedBy": 999,
-  "reviewedAt": "2026-11-16T00:56:00",
+  "approvalStatus": "APPROVED",
+  "approvedBy": 999,
+  "approvedAt": "2026-11-16T00:56:00",
+  "reason": "I want to coordinate book exchanges in North Campus.",
   "createdAt": "2026-11-16T00:55:00"
 }
 ```
+
+---
+
+### 3.8 List Users (Admin Only)
+- **Method**: `GET`
+- **Path**: `/api/users?role=STUDENT&status=ACTIVE&page=0&size=20`
+- **Access**: Admin (`X-User-Role: ADMIN`)
+- **Query Params** (all optional): `role`, `status`, `page` (starts at 0), `size` (default 20, at most 100). Newest users come first.
+
+#### Response (`200 OK`; `content` holds the same user objects as 3.2):
+```json
+{
+  "content": [],
+  "page": { "size": 20, "number": 0, "totalElements": 42, "totalPages": 3 }
+}
+```
+
+---
+
+### 3.9 Change Password
+- **Method**: `PUT`
+- **Path**: `/api/users/password`
+- **Access**: Authenticated
+
+#### Request Body (the new password follows the registration rules):
+```json
+{
+  "currentPassword": "CampusSecret@123",
+  "newPassword": "NewSecret@456"
+}
+```
+
+#### Response: `204 No Content`. A wrong current password returns `400 Bad Request`.
 
 ---
 

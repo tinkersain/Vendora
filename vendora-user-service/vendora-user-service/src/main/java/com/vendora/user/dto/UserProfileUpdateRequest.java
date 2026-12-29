@@ -3,6 +3,7 @@ package com.vendora.user.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -23,6 +24,7 @@ import lombok.Setter;
 public class UserProfileUpdateRequest {
 
     @NotBlank(message = "Full name is required")
+    @Size(max = 150, message = "Full name cannot exceed 150 characters")
     @Schema(description = "Updated full name", example = "Aarav Sharma")
     private String fullName;
 

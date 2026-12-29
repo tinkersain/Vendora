@@ -1,6 +1,9 @@
 package com.vendora.user.controller;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -12,12 +15,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.vendora.user.dto.ChangePasswordRequest;
 import com.vendora.user.dto.UserProfileUpdateRequest;
 import com.vendora.user.dto.UserRegistrationRequest;
 import com.vendora.user.dto.UserResponse;
@@ -149,7 +155,7 @@ class UserControllerTest {
     void updateAccountStatus_Admin() {
         when(userService.updateAccountStatus(10L, AccountStatus.SUSPENDED)).thenReturn(sampleUser);
 
-        ResponseEntity<UserResponse> resp = userController.updateAccountStatus(10L, AccountStatus.SUSPENDED, "ADMIN");
+        ResponseEntity<UserResponse> resp = userController.updateAccountStatus(10L, AccountStatus.SUSPENDED, 1L, "ADMIN");
 
         assertEquals(HttpStatus.OK, resp.getStatusCode());
     }
@@ -158,7 +164,7 @@ class UserControllerTest {
     @DisplayName("updateAccountStatus - Non-admin should throw 403 Forbidden")
     void updateAccountStatus_Forbidden() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> userController.updateAccountStatus(10L, AccountStatus.SUSPENDED, "STUDENT"));
+                () -> userController.updateAccountStatus(10L, AccountStatus.SUSPENDED, 1L, "STUDENT"));
 
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
@@ -168,7 +174,7 @@ class UserControllerTest {
     void updateUserRole_Admin() {
         when(userService.updateUserRole(10L, Role.MAINTENANCE_STAFF)).thenReturn(sampleUser);
 
-        ResponseEntity<UserResponse> resp = userController.updateUserRole(10L, Role.MAINTENANCE_STAFF, "ADMIN");
+        ResponseEntity<UserResponse> resp = userController.updateUserRole(10L, Role.MAINTENANCE_STAFF, 1L, "ADMIN");
 
         assertEquals(HttpStatus.OK, resp.getStatusCode());
     }
@@ -177,8 +183,46 @@ class UserControllerTest {
     @DisplayName("updateUserRole - Non-admin should throw 403 Forbidden")
     void updateUserRole_Forbidden() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> userController.updateUserRole(10L, Role.MAINTENANCE_STAFF, "STUDENT"));
+                () -> userController.updateUserRole(10L, Role.MAINTENANCE_STAFF, 1L, "STUDENT"));
 
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("Admin cannot change their own status or role")
+    void adminCannotChangeSelf() {
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> userController.updateAccountStatus(1L, AccountStatus.SUSPENDED, 1L, "ADMIN")).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> userController.updateUserRole(1L, Role.STUDENT, 1L, "ADMIN")).getStatusCode());
+    }
+
+    @Test
+    @DisplayName("listUsers - Admin gets a page of users")
+    void listUsers_Admin() {
+        when(userService.listUsers(Role.STUDENT, null, 0, 20)).thenReturn(new PageImpl<>(List.of(sampleUser)));
+
+        var resp = userController.listUsers(Role.STUDENT, null, 0, 20, "ADMIN");
+
+        assertEquals(List.of(sampleUser), resp.getBody().getContent());
+    }
+
+    @Test
+    @DisplayName("listUsers - Non-admin should throw 403 Forbidden")
+    void listUsers_Forbidden() {
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> userController.listUsers(null, null, 0, 20, "STUDENT"));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("changePassword - should return 204 No Content")
+    void changePassword_Success() {
+        ChangePasswordRequest request = new ChangePasswordRequest("Old@1234", "New@1234");
+
+        assertEquals(HttpStatus.NO_CONTENT, userController.changePassword(10L, request).getStatusCode());
+        verify(userService).changePassword(10L, request);
+        assertFalse(request.toString().contains("1234"));
     }
 }

@@ -48,7 +48,7 @@ class RepresentativeServiceTest {
     @Test
     @DisplayName("apply - Success with request body")
     void testApplySuccess() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(new User()));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(userWithRole(Role.STUDENT)));
         when(representativeRepository.existsByUserId(1L)).thenReturn(false);
 
         AppRepresentative saved = new AppRepresentative();
@@ -68,7 +68,7 @@ class RepresentativeServiceTest {
     @Test
     @DisplayName("apply - Success with null request defaults reason to null")
     void testApply_NullRequest() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(new User()));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(userWithRole(Role.STUDENT)));
         when(representativeRepository.existsByUserId(1L)).thenReturn(false);
 
         when(representativeRepository.save(any(AppRepresentative.class))).thenAnswer(invocation -> {
@@ -226,9 +226,63 @@ class RepresentativeServiceTest {
     void testGetAll() {
         AppRepresentative rep = new AppRepresentative();
         rep.setId(1L);
+        rep.setUserId(5L); // this account no longer exists
         when(representativeRepository.findAll()).thenReturn(List.of(rep));
 
         List<RepresentativeResponse> list = representativeService.getAll();
         assertEquals(1, list.size());
+    }
+
+    @Test
+    @DisplayName("Staff and admins cannot apply or be approved, so they keep their role")
+    void testStaffAreNotEligible() {
+        User admin = userWithRole(Role.ADMIN);
+        AppRepresentative rep = new AppRepresentative();
+        rep.setUserId(1L);
+        rep.setApprovalStatus("PENDING");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+        when(representativeRepository.findById(10L)).thenReturn(Optional.of(rep));
+
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> representativeService.apply(1L, null)).getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> representativeService.review(10L, 999L, "APPROVED")).getStatusCode());
+        assertEquals(Role.ADMIN, admin.getRole());
+        assertEquals("PENDING", rep.getApprovalStatus());
+    }
+
+    @Test
+    @DisplayName("review - An approved application cannot be reviewed again")
+    void testReviewAlreadyApproved() {
+        AppRepresentative rep = new AppRepresentative();
+        rep.setApprovalStatus("APPROVED");
+        when(representativeRepository.findById(10L)).thenReturn(Optional.of(rep));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> representativeService.review(10L, 999L, "REJECTED"));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+    }
+
+    @Test
+    @DisplayName("getAll - Includes the applicant's name and email")
+    void testGetAllIncludesApplicant() {
+        AppRepresentative rep = new AppRepresentative();
+        rep.setUserId(2L);
+        User user = userWithRole(Role.STUDENT);
+        user.setId(2L);
+        user.setFullName("Asha");
+        user.setEmail("asha@campus.edu");
+        when(representativeRepository.findAll()).thenReturn(List.of(rep));
+        when(userRepository.findAllById(List.of(2L))).thenReturn(List.of(user));
+
+        RepresentativeResponse resp = representativeService.getAll().get(0);
+        assertEquals("Asha", resp.getUserName());
+        assertEquals("asha@campus.edu", resp.getUserEmail());
+    }
+
+    private User userWithRole(Role role) {
+        User user = new User();
+        user.setRole(role);
+        return user;
     }
 }
