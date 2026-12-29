@@ -423,8 +423,8 @@ Creates an item listing for sale in the campus marketplace.
   "imageUrl": "https://storage.vendora.local/images/mech-textbook.jpg"
 }
 ```
-*Categories: `BOOKS`, `ELECTRONICS`, `STATIONERY`, `FURNITURE`, `CYCLES`, `OTHER`*  
-*Conditions: `NEW`, `LIKE_NEW`, `GOOD`, `FAIR`*
+*Categories: `BOOKS`, `ELECTRONICS`, `FURNITURE`, `CLOTHING`, `STATIONERY`, `SPORTS`, `ACCESSORIES`, `OTHER`*  
+*Conditions: `NEW`, `LIKE_NEW`, `GOOD`, `FAIR`, `USED`*
 
 #### Response (`201 Created`):
 ```json
@@ -447,13 +447,23 @@ Creates an item listing for sale in the campus marketplace.
 ---
 
 ### 4.2 Query Listings
-- **Get All Available**: `GET /api/listings`
+- **Browse Available (paged)**: `GET /api/listings?category=BOOKS&sort=PRICE_LOW&page=0&size=12`
 - **Get by ID**: `GET /api/listings/{id}`
 - **Get by Seller**: `GET /api/listings/seller/{sellerId}`
-- **Search by Keyword**: `GET /api/listings/search?keyword=Mechanics` *(Searches across `title`, `description`, and `category`)*
+- **Search by Keyword (paged)**: `GET /api/listings/search?keyword=Mechanics` *(Takes the same optional params as browse. Searches across `title`, `description`, and `category`)*
 - **Filter by Category**: `GET /api/listings/category/{category}`
 
-#### Response (`200 OK` List):
+*Optional params: `category`, `sort` (`NEWEST`, `PRICE_LOW`, `PRICE_HIGH`), `page` (starts at 0), `size` (default 12, at most 100).*
+
+#### Paged Response (`200 OK` for browse and search; `content` holds the listing objects shown below):
+```json
+{
+  "content": [],
+  "page": { "size": 12, "number": 0, "totalElements": 42, "totalPages": 4 }
+}
+```
+
+#### List Response (`200 OK` for seller and category):
 ```json
 [
   {
@@ -477,7 +487,7 @@ Creates an item listing for sale in the campus marketplace.
 
 ### 4.3 Update & Delete Listing
 - **Update Listing**: `PUT /api/listings/{id}` (Same payload as create; only seller can update)
-- **Change Status**: `PATCH /api/listings/{id}/status?status=SOLD` (`AVAILABLE`, `RESERVED`, `SOLD`)
+- **Change Status**: `PATCH /api/listings/{id}/status?status=SOLD` (`AVAILABLE`, `RESERVED`, `SOLD`, `REMOVED`)
 - **Delete Listing**: `DELETE /api/listings/{id}` (`204 No Content`)
 
 ---
@@ -507,9 +517,13 @@ Creates an item listing for sale in the campus marketplace.
   "message": "Can I pick this up tomorrow after 4 PM near the library?",
   "status": "PENDING",
   "createdAt": "2026-11-16T00:58:00",
-  "updatedAt": "2026-11-16T00:58:00"
+  "updatedAt": "2026-11-16T00:58:00",
+  "listingTitle": "Engineering Mechanics (5th Edition)",
+  "listingPrice": 450.00,
+  "sellerId": 2
 }
 ```
+*The three listing fields are `null` when the listing was deleted.*
 
 #### Seller Reviews Requests for Listing
 - **Method**: `GET`
@@ -541,14 +555,16 @@ Creates an item listing for sale in the campus marketplace.
 - **Path**: `/api/listings/conversations/start?listingId=501`
 - **Access**: Authenticated Buyer
 
-##### Response (`201 Created` / `200 OK`):
+##### Response (`200 OK`; the same conversation is returned every time):
 ```json
 {
   "id": 901,
   "listingId": 501,
+  "listingTitle": "Engineering Mechanics (5th Edition)",
   "buyerId": 10,
   "sellerId": 2,
-  "createdAt": "2026-11-16T00:58:30"
+  "createdAt": "2026-11-16T00:58:30",
+  "lastMessageAt": "2026-11-16T00:59:00"
 }
 ```
 
@@ -582,7 +598,7 @@ Creates an item listing for sale in the campus marketplace.
 
 #### Get Messages in Conversation
 - **Method**: `GET`
-- **Path**: `/api/listings/conversations/{conversationId}/messages`
+- **Path**: `/api/listings/conversations/{conversationId}/messages?afterId=0` (optional `afterId`: only messages newer than this ID)
 - **Access**: Participant in Conversation
 
 ---

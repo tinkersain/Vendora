@@ -416,4 +416,34 @@ class MarketplaceRequestServiceTest {
                 () -> requestService.cancelRequest(999L, 20L));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
+
+    @Test
+    @DisplayName("Seller cannot set a status other than ACCEPTED or REJECTED")
+    void testUpdateRequestStatus_InvalidTarget() {
+        for (MarketplaceRequestStatus status : List.of(MarketplaceRequestStatus.PENDING, MarketplaceRequestStatus.CANCELLED)) {
+            ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                    () -> requestService.updateRequestStatus(50L, 10L, status));
+            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        }
+    }
+
+    @Test
+    @DisplayName("Buyer's list includes listing details, and still works for deleted listings")
+    void testGetMyRequests_ListingDetails() {
+        Listing listing = new Listing();
+        listing.setId(1L);
+        listing.setSellerId(10L);
+        listing.setTitle("Lamp");
+        MarketplaceRequest active = new MarketplaceRequest();
+        active.setListingId(1L);
+        MarketplaceRequest deleted = new MarketplaceRequest();
+        deleted.setListingId(2L);
+        when(requestRepository.findByBuyerId(20L)).thenReturn(List.of(active, deleted));
+        when(listingRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(listing));
+
+        List<MarketplaceRequestResponse> list = requestService.getMyRequests(20L);
+        assertEquals("Lamp", list.get(0).getListingTitle());
+        assertEquals(10L, list.get(0).getSellerId());
+        assertEquals(null, list.get(1).getListingTitle());
+    }
 }

@@ -45,6 +45,20 @@ export async function changePassword(currentPassword: string, newPassword: strin
   await api.put('/api/users/password', { currentPassword, newPassword })
 }
 
+// Remembers names already asked for, so a list does not request the same user twice.
+const userNames = new Map<number, Promise<string>>()
+
+export function getUserName(id: number) {
+  let name = userNames.get(id)
+  if (!name) {
+    name = api.get<User>(`/api/users/${id}`).then(({ data }) => data.fullName)
+    userNames.set(id, name)
+    // Forget failed requests, so the next page can try again.
+    name.catch(() => userNames.delete(id))
+  }
+  return name
+}
+
 // An empty role or status means "show all".
 export async function listUsers(role: Role | '', status: AccountStatus | '', page: number) {
   const params = { role: role || undefined, status: status || undefined, page }

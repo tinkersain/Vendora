@@ -17,11 +17,13 @@ import org.mockito.Mock;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import com.vendora.marketplace.dto.ListingRequest;
 import com.vendora.marketplace.dto.ListingResponse;
+import com.vendora.marketplace.dto.ListingSort;
 import com.vendora.marketplace.dto.ListingUpdateRequest;
 import com.vendora.marketplace.entity.ListingCategory;
 import com.vendora.marketplace.entity.ListingCondition;
@@ -82,12 +84,13 @@ class ListingControllerTest {
     @Test
     @DisplayName("getAllListings - returns 200 OK")
     void testGetAllListings() {
-        when(listingService.getAllListings()).thenReturn(Collections.singletonList(sampleListing));
+        when(listingService.getAllListings(null, ListingSort.NEWEST, 0, 12))
+                .thenReturn(new PageImpl<>(List.of(sampleListing)));
 
-        ResponseEntity<List<ListingResponse>> response = listingController.getAllListings();
+        var response = listingController.getAllListings(null, ListingSort.NEWEST, 0, 12);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(1, response.getBody().size());
+        assertEquals(1, response.getBody().getContent().size());
     }
 
     @Test
@@ -115,12 +118,13 @@ class ListingControllerTest {
     @Test
     @DisplayName("searchListings - returns 200 OK")
     void testSearchListings() {
-        when(listingService.searchListings("Textbook")).thenReturn(Collections.singletonList(sampleListing));
+        when(listingService.searchListings("Textbook", null, ListingSort.NEWEST, 0, 12))
+                .thenReturn(new PageImpl<>(List.of(sampleListing)));
 
-        ResponseEntity<List<ListingResponse>> response = listingController.searchListings("Textbook");
+        var response = listingController.searchListings("Textbook", null, ListingSort.NEWEST, 0, 12);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals(1, response.getBody().size());
+        assertEquals(1, response.getBody().getContent().size());
     }
 
     @Test

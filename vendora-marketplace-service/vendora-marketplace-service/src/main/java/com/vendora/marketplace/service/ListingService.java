@@ -2,6 +2,8 @@ package com.vendora.marketplace.service;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.vendora.marketplace.dto.ListingRequest;
 import com.vendora.marketplace.dto.ListingResponse;
+import com.vendora.marketplace.dto.ListingSort;
 import com.vendora.marketplace.dto.ListingUpdateRequest;
 import com.vendora.marketplace.entity.Listing;
 import com.vendora.marketplace.entity.ListingCategory;
@@ -68,16 +71,17 @@ public class ListingService {
     }
 
     /**
-     * Retrieves all available/active listings on campus.
+     * Retrieves available listings on campus, one page at a time.
      *
-     * @return List of available listing response DTOs
+     * @param category Only this category, or null for all
+     * @param sort Order of the results
+     * @param page Page number, starting at 0
+     * @param size Listings per page (at most 100)
+     * @return One page of available listings
      */
     @Transactional(readOnly = true)
-    public List<ListingResponse> getAllListings() {
-        return listingRepository.findByStatus(ListingStatus.AVAILABLE)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+    public Page<ListingResponse> getAllListings(ListingCategory category, ListingSort sort, int page, int size) {
+        return browse("", category, sort, page, size);
     }
 
     /**
@@ -107,13 +111,18 @@ public class ListingService {
     }
 
     /**
-     * Searches active listings across title, description, and category.
+     * Searches available listings across title, description, and category.
      *
      * @param keyword Search query string
-     * @return List of matching listings
+     * @param category Only this category, or null for all
+     * @param sort Order of the results
+     * @param page Page number, starting at 0
+     * @param size Listings per page (at most 100)
+     * @return One page of matching listings
      */
     @Transactional(readOnly = true)
-    public List<ListingResponse> searchListings(String keyword) {
+    public Page<ListingResponse> searchListings(
+            String keyword, ListingCategory category, ListingSort sort, int page, int size) {
         // Enforce non-empty search keyword
         if (keyword == null || keyword.isBlank()) {
             throw new ResponseStatusException(
@@ -121,10 +130,12 @@ public class ListingService {
                     "Search keyword cannot be empty");
         }
 
-        return listingRepository.searchListingsAcrossFields(keyword.trim())
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+        return browse(keyword.trim(), category, sort, page, size);
+    }
+
+    private Page<ListingResponse> browse(String keyword, ListingCategory category, ListingSort sort, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, Math.min(size, 100), sort.toSort());
+        return listingRepository.browse(keyword, category, pageRequest).map(this::mapToResponse);
     }
 
     /**
