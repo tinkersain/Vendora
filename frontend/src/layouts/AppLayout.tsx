@@ -1,12 +1,14 @@
+import { House, LogOut, Menu } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/auth-context'
 import { enumLabel } from '../auth/roles'
+import { Logo } from '../components/Logo'
 import { navItemsFor } from '../navigation'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `block rounded-lg px-3 py-2 text-sm font-medium ${
-    isActive ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-slate-100'
+  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold ${
+    isActive ? 'bg-brand-100 text-brand-700' : 'text-slate-600 hover:bg-brand-50 hover:text-brand-700'
   }`
 
 // Navbar on top, sidebar on the left, and the current page in <Outlet />.
@@ -19,29 +21,33 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-brand-100 bg-white px-4 py-3 shadow-sm">
         <button
           type="button"
-          className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-sm md:hidden"
+          className="cursor-pointer rounded-lg p-1.5 hover:bg-brand-50 md:hidden"
+          aria-label="Menu"
           aria-expanded={menuOpen}
           aria-controls="sidebar"
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          Menu
+          <Menu aria-hidden className="size-6" />
         </button>
-        <Link to="/" className="text-xl font-bold text-emerald-700">
-          Vendora
+        <Link to="/" aria-label="Vendora home" className="shrink-0">
+          <Logo />
         </Link>
         <div className="ml-auto flex min-w-0 items-center gap-3">
-          <div className="min-w-0 text-right text-sm leading-tight">
+          <div className="hidden min-w-0 text-right text-sm leading-tight sm:block">
             <p className="truncate font-medium">{session.email}</p>
             <p className="text-slate-500">{enumLabel(session.role)}</p>
           </div>
-          <button
-            type="button"
-            className="shrink-0 cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100"
-            onClick={logout}
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-600 font-bold text-white uppercase"
           >
+            {session.email[0]}
+          </span>
+          <button type="button" className="btn-secondary shrink-0 text-sm" onClick={logout}>
+            <LogOut aria-hidden />
             Log out
           </button>
         </div>
@@ -52,13 +58,15 @@ export function AppLayout() {
         <nav
           id="sidebar"
           aria-label="Main"
-          className={`${menuOpen ? 'block' : 'hidden'} shrink-0 space-y-1 border-b border-slate-200 bg-white p-3 md:block md:w-60 md:border-r md:border-b-0`}
+          className={`${menuOpen ? 'block' : 'hidden'} shrink-0 space-y-1 border-b border-brand-100 bg-white p-3 md:block md:w-60 md:border-r md:border-b-0`}
         >
           <NavLink to="/" end className={linkClass} onClick={closeMenu}>
+            <House aria-hidden className="size-5" />
             Home
           </NavLink>
           {navItemsFor(session.role).map((item) => (
             <NavLink key={item.path} to={item.path} className={linkClass} onClick={closeMenu}>
+              <item.icon aria-hidden className="size-5" />
               {item.label}
             </NavLink>
           ))}

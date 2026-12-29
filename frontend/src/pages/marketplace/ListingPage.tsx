@@ -1,12 +1,12 @@
+import { ArrowLeft, Check, CircleUser, Inbox, Pencil, Send, X } from 'lucide-react'
 import { useCallback, useState, type SubmitEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { errorMessage } from '../../api/client'
 import {
   answerRequest,
   getListing,
   getRequestsForListing,
   sendRequest,
-  startConversation,
   type Listing,
   type PurchaseRequest,
 } from '../../api/marketplace'
@@ -14,6 +14,8 @@ import { useLoad } from '../../api/useLoad'
 import { useAuth } from '../../auth/auth-context'
 import { enumLabel } from '../../auth/roles'
 import { Alert } from '../../components/Alert'
+import { EmptyState } from '../../components/EmptyState'
+import { Loading } from '../../components/Loading'
 import { Field } from '../../components/Field'
 import { StatusBadge } from '../../components/StatusBadge'
 import { UserName } from '../../components/UserName'
@@ -27,27 +29,36 @@ export function ListingPage() {
   const { data: listing, setData: setListing, error } = useLoad(load)
 
   if (error) return <Alert kind="error">{error}</Alert>
-  if (!listing) return <p className="text-slate-600">Loading…</p>
+  if (!listing) return <Loading />
   const isMine = listing.sellerId === session?.userId
 
   return (
     <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-2">
+      <Link to="/marketplace" className="link inline-flex items-center gap-1 lg:col-span-2">
+        <ArrowLeft aria-hidden className="size-4" />
+        All items
+      </Link>
       <section className="card">
-        <ListingImage url={listing.imageUrl} className="mb-4 h-64 w-full rounded-lg" />
+        <ListingImage listing={listing} className="mb-4 h-64 w-full rounded-xl" />
         <div className="flex items-start justify-between gap-3">
-          <h1 className="min-w-0 text-2xl font-semibold break-words">{listing.title}</h1>
+          <h1 className="min-w-0 text-2xl font-bold break-words">{listing.title}</h1>
           <StatusBadge status={listing.status} />
         </div>
-        <p className="mt-2 text-xl font-semibold">{formatPrice(listing.price)}</p>
+        <p className="mt-2 text-2xl font-bold text-brand-600">{formatPrice(listing.price)}</p>
         <p className="mt-1 text-sm text-slate-500">
           {enumLabel(listing.category)} · {enumLabel(listing.condition)} · {listing.quantity} left
         </p>
         {listing.description && <p className="mt-4 break-words whitespace-pre-line">{listing.description}</p>}
-        <p className="mt-4 text-sm text-slate-500">
-          Sold by {isMine ? 'you' : <UserName id={listing.sellerId} />} · Posted {formatDateTime(listing.createdAt)}
-        </p>
+        <div className="mt-5 flex items-center gap-3 rounded-xl bg-brand-50 p-3 text-sm">
+          <CircleUser aria-hidden className="size-8 shrink-0 text-brand-500" />
+          <div className="min-w-0">
+            <p className="font-medium break-words">Sold by {isMine ? 'you' : <UserName id={listing.sellerId} />}</p>
+            <p className="text-slate-600">Posted {formatDateTime(listing.createdAt)}</p>
+          </div>
+        </div>
         {isMine && listing.status === 'AVAILABLE' && (
-          <Link to={`/marketplace/${listing.id}/edit`} className="btn-secondary mt-4 inline-block">
+          <Link to={`/marketplace/${listing.id}/edit`} className="btn-secondary mt-4">
+            <Pencil aria-hidden />
             Edit listing
           </Link>
         )}
@@ -63,7 +74,6 @@ export function ListingPage() {
 }
 
 function BuyerActions({ listing }: { listing: Listing }) {
-  const navigate = useNavigate()
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -79,18 +89,6 @@ function BuyerActions({ listing }: { listing: Listing }) {
     } catch (err) {
       setError(errorMessage(err))
     } finally {
-      setBusy(false)
-    }
-  }
-
-  async function openChat() {
-    setError('')
-    setBusy(true)
-    try {
-      const conversation = await startConversation(listing.id)
-      await navigate(`/marketplace/chats/${conversation.id}`)
-    } catch (err) {
-      setError(errorMessage(err))
       setBusy(false)
     }
   }
@@ -116,13 +114,11 @@ function BuyerActions({ listing }: { listing: Listing }) {
             <textarea name="message" className="input mt-1 font-normal" rows={3} maxLength={1000} />
           </label>
           <button className="btn-primary w-full" disabled={busy}>
+            <Send aria-hidden />
             Send purchase request
           </button>
         </form>
       )}
-      <button type="button" className="btn-secondary w-full" disabled={busy} onClick={openChat}>
-        Message the seller
-      </button>
     </section>
   )
 }
@@ -153,8 +149,8 @@ function ReceivedRequests({ listingId, onAccepted }: { listingId: number; onAcce
     <section className="card space-y-4">
       <h2 className="text-lg font-semibold">Purchase requests</h2>
       {(error || saveError) && <Alert kind="error">{error || saveError}</Alert>}
-      {!requests && !error && <p className="text-slate-600">Loading…</p>}
-      {requests?.length === 0 && <p className="text-slate-600">No requests yet.</p>}
+      {!requests && !error && <Loading />}
+      {requests?.length === 0 && <EmptyState icon={Inbox}>No requests yet.</EmptyState>}
       <ul className="divide-y divide-slate-100">
         {requests?.map((request) => (
           <li key={request.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
@@ -169,9 +165,11 @@ function ReceivedRequests({ listingId, onAccepted }: { listingId: number; onAcce
             {request.status === 'PENDING' && (
               <div className="flex gap-3">
                 <button type="button" className="btn-primary" disabled={busy} onClick={() => answer(request, 'ACCEPTED')}>
+                  <Check aria-hidden />
                   Accept
                 </button>
                 <button type="button" className="btn-secondary" disabled={busy} onClick={() => answer(request, 'REJECTED')}>
+                  <X aria-hidden />
                   Reject
                 </button>
               </div>

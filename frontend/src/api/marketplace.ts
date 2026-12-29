@@ -51,22 +51,6 @@ export interface PurchaseRequest {
   sellerId: number | null
 }
 
-export interface Conversation {
-  id: number
-  listingId: number
-  listingTitle: string | null
-  buyerId: number
-  sellerId: number
-  lastMessageAt: string
-}
-
-export interface ChatMessage {
-  id: number
-  senderId: number
-  message: string
-  sentAt: string
-}
-
 // Listings
 
 export async function browseListings(keyword: string, category: Category | '', sort: Sort, page: number) {
@@ -115,24 +99,4 @@ export async function answerRequest(id: number, status: 'ACCEPTED' | 'REJECTED')
 
 export async function cancelRequest(id: number) {
   return (await api.patch<PurchaseRequest>(`/api/listings/requests/${id}/cancel`)).data
-}
-
-// Chat
-
-export async function startConversation(listingId: number) {
-  return (await api.post<Conversation>('/api/listings/conversations/start', null, { params: { listingId } })).data
-}
-
-export async function getMyConversations() {
-  return (await api.get<Conversation[]>('/api/listings/conversations/my')).data
-}
-
-// Pass the last message ID you already have to get only newer messages.
-export async function getMessages(conversationId: string, afterId: number) {
-  const url = `/api/listings/conversations/${conversationId}/messages`
-  return (await api.get<ChatMessage[]>(url, { params: { afterId } })).data
-}
-
-export async function sendMessage(conversationId: string, message: string) {
-  return (await api.post<ChatMessage>(`/api/listings/conversations/${conversationId}/messages`, { message })).data
 }

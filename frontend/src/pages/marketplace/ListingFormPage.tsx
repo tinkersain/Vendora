@@ -14,6 +14,7 @@ import {
 import { useLoad } from '../../api/useLoad'
 import { enumLabel } from '../../auth/roles'
 import { Alert } from '../../components/Alert'
+import { Loading } from '../../components/Loading'
 import { Field } from '../../components/Field'
 
 export function NewListingPage() {
@@ -25,7 +26,7 @@ export function EditListingPage() {
   const load = useCallback(() => getListing(id), [id])
   const { data: listing, error } = useLoad(load)
   if (error) return <Alert kind="error">{error}</Alert>
-  if (!listing) return <p className="text-slate-600">Loading…</p>
+  if (!listing) return <Loading />
   return <ListingForm listing={listing} />
 }
 
@@ -61,7 +62,7 @@ function ListingForm({ listing }: { listing?: Listing }) {
 
   return (
     <form onSubmit={handleSubmit} className="card max-w-xl space-y-4">
-      <h1 className="text-xl font-semibold">{listing ? 'Edit listing' : 'Sell an item'}</h1>
+      <h1 className="text-2xl font-bold">{listing ? 'Edit listing' : 'Sell an item'}</h1>
       <Field label="Title" name="title" maxLength={200} defaultValue={listing?.title} required />
       <label className="block text-sm font-medium">
         Description (optional)

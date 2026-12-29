@@ -28,7 +28,7 @@ export function LoginPage() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <h1 className="text-xl font-semibold">Log in</h1>
+      <h1 className="text-2xl font-bold">Log in</h1>
       {registeredEmail && !error && <Alert kind="success">Account created. You can log in now.</Alert>}
       {error && <Alert kind="error">{error}</Alert>}
       <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={registeredEmail} required />

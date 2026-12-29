@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" fill="none">
+  <!-- Sun, hills and trees -->
+  <circle cx="372" cy="92" r="50" fill="#ffd166"/>
+  <path d="M0 300c70-70 150-78 230-30s170 36 250-26v116H0z" fill="#ffc58f"/>
+  <path d="M0 326c90-38 190-30 270-10s150 8 210-14v58H0z" fill="#ffe0bd"/>
+  <rect x="48" y="252" width="8" height="58" rx="4" fill="#8a4b22"/><circle cx="52" cy="226" r="34" fill="#2a9d8f"/><circle cx="68" cy="244" r="22" fill="#3bb5a5"/>
+  <rect x="430" y="262" width="7" height="46" rx="3" fill="#8a4b22"/><circle cx="433" cy="242" r="27" fill="#3bb5a5"/><circle cx="420" cy="256" r="17" fill="#2a9d8f"/>
+  <!-- Clouds -->
+  <path d="M58 88h72a17 17 0 0 0-5-33 27 27 0 0 0-50-5 20 20 0 0 0-17 38z" fill="#fff" opacity=".85"/>
+  <path d="M398 172h48a12 12 0 0 0-3-23 19 19 0 0 0-35-3 14 14 0 0 0-10 26z" fill="#fff" opacity=".85"/>
+  <!-- Stall -->
+  <rect x="112" y="126" width="10" height="196" rx="4" fill="#8a4b22"/><rect x="348" y="126" width="10" height="196" rx="4" fill="#8a4b22"/>
+  <rect x="122" y="150" width="226" height="90" fill="#fff3e4"/>
+  <!-- Awning -->
+  <path d="M112 78h246l22 58H90z" fill="#fff"/>
+  <path d="M112 78h35l-16 58H90zM182 78h35l-3 58h-42zM252 78h36l10 58h-42zM323 78h35l22 58h-41z" fill="#e4572e"/>
+  <path d="M90 136h41a20.500 20.500 0 0 1-41 0zM172 136h42a21 21 0 0 1-42 0zM256 136h42a21 21 0 0 1-42 0zM339 136h41a20.500 20.500 0 0 1-41 0z" fill="#e4572e"/>
+  <path d="M131 136h41a20.500 20.500 0 0 1-41 0zM214 136h42a21 21 0 0 1-42 0zM298 136h41a20.500 20.500 0 0 1-41 0z" fill="#fff"/>
+  <!-- Books -->
+  <rect x="136" y="222" width="62" height="14" rx="3" fill="#457b9d"/><rect x="142" y="208" width="54" height="14" rx="3" fill="#f4a261"/><rect x="138" y="194" width="50" height="14" rx="3" fill="#2a9d8f"/><path d="M150 201h18M154 215h18M148 229h18" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  <!-- Desk lamp -->
+  <path d="M212 236h36" stroke="#264653" stroke-width="7" stroke-linecap="round"/><path d="M230 234l-12-30 22-22" stroke="#264653" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M230 176l24-10 12 26-32 4z" fill="#e63946"/><circle cx="252" cy="196" r="7" fill="#ffd166"/>
+  <!-- Laptop -->
+  <rect x="274" y="192" width="62" height="40" rx="4" fill="#264653"/><rect x="279" y="197" width="52" height="30" rx="2" fill="#a8dadc"/><path d="M266 236h78" stroke="#8d99ae" stroke-width="7" stroke-linecap="round"/><path d="M292 206l8 6-8 6M306 218h12" stroke="#264653" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Counter -->
+  <rect x="98" y="238" width="274" height="16" rx="5" fill="#b5622d"/><rect x="108" y="254" width="254" height="70" fill="#d97b3a"/><path d="M171 254v70M235 254v70M299 254v70" stroke="#b5622d" stroke-width="3"/>
+  <!-- Sign -->
+  <circle cx="235" cy="288" r="25" fill="#fff"/><path d="M225 277l10 22 10-22" stroke="#fc8019" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bicycle -->
+  <g stroke="#264653" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="380" cy="314" r="22"/><circle cx="444" cy="314" r="22"/><path d="M380 314l18-32h34l12 32M398 282l18 32 16-32M416 314h-36M392 270h14M432 282l-4-16h12" stroke="#e63946"/></g>
+  <!-- Box with recycling leaf -->
+  <path d="M30 292h56v42H30z" fill="#e9b782"/><path d="M52 292h12v14H52z" fill="#c98d52"/><path d="M48 324c0-10 8-14 20-14 0 10-8 16-20 14z" fill="#2a9d8f"/>
+</svg>

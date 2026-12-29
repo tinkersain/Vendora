@@ -1,8 +1,11 @@
+import { Check, Inbox, X } from 'lucide-react'
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useLoad } from '../api/useLoad'
 import { listApplications, reviewApplication, type Application } from '../api/users'
 import { Alert } from '../components/Alert'
+import { EmptyState } from '../components/EmptyState'
+import { Loading } from '../components/Loading'
 import { FilterSelect } from '../components/FilterSelect'
 import { StatusBadge } from '../components/StatusBadge'
 
@@ -33,15 +36,15 @@ export function AdminRepresentativesPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Review applications</h1>
+      <h1 className="text-2xl font-bold">Review applications</h1>
       <p className="mt-1 text-slate-600">Approving an application makes the user a campus representative.</p>
       <div className="mt-4 max-w-48">
         <FilterSelect label="Filter by status" value={filter} options={STATUSES} onChange={setFilter} />
       </div>
       <div className="mt-4 max-w-3xl space-y-4">
         {(error || saveError) && <Alert kind="error">{error || saveError}</Alert>}
-        {!data && !error && <p className="text-slate-600">Loading…</p>}
-        {shown?.length === 0 && <p className="text-slate-600">No applications to show.</p>}
+        {!data && !error && <Loading />}
+        {shown?.length === 0 && <EmptyState icon={Inbox}>No applications to show.</EmptyState>}
         <ul className="space-y-4">
           {shown?.map((item) => (
             <li key={item.id} className="card space-y-3">
@@ -60,10 +63,12 @@ export function AdminRepresentativesPage() {
               {item.approvalStatus !== 'APPROVED' && (
                 <div className="flex gap-3">
                   <button type="button" className="btn-primary" disabled={busy} onClick={() => review(item, 'APPROVED')}>
+                    <Check aria-hidden />
                     Approve
                   </button>
                   {item.approvalStatus === 'PENDING' && (
                     <button type="button" className="btn-secondary" disabled={busy} onClick={() => review(item, 'REJECTED')}>
+                      <X aria-hidden />
                       Reject
                     </button>
                   )}

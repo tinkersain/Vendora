@@ -38,7 +38,7 @@ export function RegisterPage() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <h1 className="text-xl font-semibold">Create an account</h1>
+      <h1 className="text-2xl font-bold">Create an account</h1>
       <Field label="Full name" name="fullName" autoComplete="name" required />
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field
